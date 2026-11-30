@@ -192,7 +192,7 @@ Choose one of the supported storage providers:
 
 ### Database Configuration
 
-See [Database Configuration Guide](Docs/DATABASE-CONFIGURATION.md) for detailed setup instructions.
+The [public SDK specification](Docs/source.md#consumer-configuration) describes the planned host DI configuration for metadata providers.
 
 ### Event Handling Configuration
 
@@ -237,14 +237,7 @@ public class RabbitMQEventPublisher : IEventPublisher
 builder.Services.AddSingleton<IEventPublisher, RabbitMQEventPublisher>();
 ```
 
-**See the complete implementation guide**: [Event Handling Guide](Docs/EVENT-HANDLING-GUIDE.md)
-
-This guide includes:
-- Complete implementation examples for RabbitMQ, Azure Service Bus, AWS SQS, and more
-- Validation workflow patterns
-- Best practices for error handling, retry logic, and idempotency
-- Email notification examples
-- Troubleshooting guide
+The [event delivery action plan](Docs/Action_Plans/07-eventDelivery-notStarted.md) describes optional host handlers and delivery guarantees for the planned release.
 
 ### Virus Scanning Configuration
 
@@ -326,10 +319,7 @@ if (!isHealthy)
 
 ### Advanced Configuration
 
-For multi-provider scenarios, dependency injection patterns, and advanced features:
-- [Dependency Injection Usage](Docs/DI-USAGE-EXAMPLE.md)
-- [Service Lifetime Guide](Docs/SERVICE-LIFETIME-GUIDE.md)
-- [Configuration Reference](Docs/CONFIGURATION.md)
+See the [persistence and DI action plan](Docs/Action_Plans/02-persistenceContracts-notStarted.md) for the planned provider registration and lifetime rules.
 
 ## Usage Examples
 
@@ -480,7 +470,7 @@ public class FileUploadedEventConsumer : IHostedService
 }
 ```
 
-See [Usage Guide](Docs/USAGE-GUIDE.md) for more examples.
+The [feature specification](Docs/source.md#behavior-and-verification) lists the planned consumer scenarios and acceptance checks.
 
 ## Architecture
 
@@ -535,28 +525,8 @@ FileManager SDK follows Clean Architecture and Domain-Driven Design principles:
 
 ## Documentation
 
-### Getting Started
-- [Quick Start Guide](Docs/QUICK-START.md)
-- [Installation](Docs/INSTALLATION.md)
-- [Configuration](Docs/CONFIGURATION.md)
-
-### Guides
-- [Usage Guide](Docs/USAGE-GUIDE.md)
-- [Database Configuration](Docs/DATABASE-CONFIGURATION.md)
-- [Dependency Injection](Docs/DI-USAGE-EXAMPLE.md)
-- [Event Handling Implementation](Docs/EVENT-HANDLING-GUIDE.md)
-- [Migration Guide](Docs/MIGRATION-GUIDE.md)
-
-### Advanced
-- [Architecture Overview](Docs/ARCHITECTURE.md)
-- [Domain Events & Event Handling](Docs/EVENT-HANDLING-GUIDE.md)
-- [Custom Storage Provider](Docs/CUSTOM-PROVIDER.md)
-- [Performance Tuning](Docs/PERFORMANCE.md)
-
-### Reference
-- [API Reference](Docs/API-REFERENCE.md)
-- [Configuration Reference](Docs/CONFIGURATION.md)
-- [Service Lifetime Guide](Docs/SERVICE-LIFETIME-GUIDE.md)
+- [Public .NET 10 SDK specification](Docs/source.md)
+- [Step-by-step implementation plans](Docs/source.md#action-plans)
 
 ## Supported Providers
 

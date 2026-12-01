@@ -1,6 +1,6 @@
 # MongoDB metadata
 
-Install `FileManager.Persistence.MongoDb` and your chosen storage adapter. Register the existing singleton `IMongoClient` with `files.UseMongoDb(client, databaseName)` or pass a resolver for the host's DI registration. The MongoDB adapter uses MongoDB.Driver 3.14.1 and has no EF Core dependency.
+Install `DotNet.Storage.FileManager.Persistence.MongoDb` and your chosen storage adapter. Register the existing singleton `IMongoClient` with `files.UseMongoDb(client, databaseName)` or pass a resolver for the host's DI registration. The MongoDB adapter uses MongoDB.Driver 3.14.1 and has no EF Core dependency.
 
 Resolve `IMongoMetadataMigrator` in a deployment scope and call `MigrateAsync` before serving file operations. Quiesce catalog writers and repeat that call to reconcile indexes on an existing catalog. File snapshots, immutable versions, references, work, committed events, and the operation journal use separate collections. Schema version 2 backfills the owner-scope cursor key in bounded batches. Restarting migration resumes rows with a missing key.
 

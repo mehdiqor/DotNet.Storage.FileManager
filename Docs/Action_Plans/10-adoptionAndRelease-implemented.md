@@ -26,3 +26,7 @@ Standalone sample hosts, general migration guides, public provider matrix, NuGet
 ## Dependencies and risks
 
 Depends on 01–09. Proposed release checks run locally in accordance with AGENTS.md. [NuGet package authoring](https://learn.microsoft.com/en-us/nuget/create-packages/package-authoring-best-practices)
+
+## Deviations
+
+The public NuGet family uses the repository-specific DotNet.Storage.FileManager prefix because the short ID is already in use. Preview artifacts and their package-only consumers were verified locally. See [the adoption matrix and maintainer procedure](../adoption-and-release.md).

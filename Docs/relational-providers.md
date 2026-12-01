@@ -6,10 +6,10 @@ The relational packages use their native ADO.NET drivers on .NET 10. The shared 
 
 | Package | Driver | Database from the conformance run |
 | --- | --- | --- |
-| `FileManager.Persistence.SqlServer` | Microsoft.Data.SqlClient 7.1.1 | SQL Server 2022 CU25 GDR, 16.0.4260.1 |
-| `FileManager.Persistence.MySql` | MySqlConnector 2.6.2 | MySQL 8.4.13 |
-| `FileManager.Persistence.PostgreSql` | Npgsql 10.0.3 | PostgreSQL 16.8 |
-| `FileManager.Persistence.Sqlite` | Microsoft.Data.Sqlite.Core 10.0.14 and SQLitePCLRaw bundle 3.0.3 | SQLite 3.50.4, file-backed |
+| `DotNet.Storage.FileManager.Persistence.SqlServer` | Microsoft.Data.SqlClient 7.1.1 | SQL Server 2022 CU25 GDR, 16.0.4260.1 |
+| `DotNet.Storage.FileManager.Persistence.MySql` | MySqlConnector 2.6.2 | MySQL 8.4.13 |
+| `DotNet.Storage.FileManager.Persistence.PostgreSql` | Npgsql 10.0.3 | PostgreSQL 16.8 |
+| `DotNet.Storage.FileManager.Persistence.Sqlite` | Microsoft.Data.Sqlite.Core 10.0.14 and SQLitePCLRaw bundle 3.0.3 | SQLite 3.50.4, file-backed |
 
 ## Registration and migration
 

@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <SdkPreview>2.0.0-preview.2</SdkPreview>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)AdoptionScenario.cs" Link="AdoptionScenario.cs" />
+  </ItemGroup>
+</Project>

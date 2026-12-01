@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <FileManagerProvider Condition="'$(FileManagerProvider)' == ''">Sqlite</FileManagerProvider>
+    <DefineConstants>$(DefineConstants);PROVIDER_$(FileManagerProvider)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="DotNet.Storage.FileManager.Persistence.$(FileManagerProvider)" Version="$(SdkPreview)" />
+    <PackageReference Include="DotNet.Storage.FileManager.Storage.S3" Version="$(SdkPreview)" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
+  </ItemGroup>
+</Project>

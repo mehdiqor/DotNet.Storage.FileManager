@@ -6,4 +6,4 @@ The previous application runtime and EF schema have been removed. The [persisten
 
 Resolve `IFileManager` for upload, read, reference and maintenance operations. Uploads support streamed input, direct sessions and independent thumbnails under a stable logical ID. See [upload configuration and verification](storage-uploads.md).
 
-The optional `FileManager.AspNetCore` package exposes HTTP bindings. See [SDK access and host transactions](file-access.md).
+The optional `DotNet.Storage.FileManager.AspNetCore` package exposes HTTP bindings. See [SDK access and host transactions](file-access.md).

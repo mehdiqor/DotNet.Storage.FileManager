@@ -1,6 +1,6 @@
 # Implement a metadata adapter
 
-Reference `FileManager`, implement `IMetadataStore`, and register the scoped implementation with `files.UseMetadata<T>()`. Resolve host-owned clients from DI. See the [persistence contract](persistence-contract.md) and the [shared assertions](../Tests/Persistence/MetadataConformance.cs).
+Reference `DotNet.Storage.FileManager`, implement `IMetadataStore`, and register the scoped implementation with `files.UseMetadata<T>()`. Resolve host-owned clients from DI. See the [persistence contract](persistence-contract.md) and the [shared assertions](../Tests/Persistence/MetadataConformance.cs).
 
 - Establish the schema explicitly and enforce unique scoped upload keys, physical locations, operation IDs and event IDs as applicable.
 - Read a consistent snapshot, apply conditional writes, and persist the journal and enabled events in the same commit.

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="DotNet.Storage.FileManager.AspNetCore" Version="$(SdkPreview)" />
+    <PackageReference Include="DotNet.Storage.FileManager.Persistence.Sqlite" Version="$(SdkPreview)" />
+    <PackageReference Include="DotNet.Storage.FileManager.Storage.S3" Version="$(SdkPreview)" />
+  </ItemGroup>
+</Project>

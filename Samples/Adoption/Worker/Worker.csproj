@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="DotNet.Storage.FileManager.Persistence.Sqlite" Version="$(SdkPreview)" />
+    <PackageReference Include="DotNet.Storage.FileManager.Storage.S3" Version="$(SdkPreview)" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
+  </ItemGroup>
+</Project>

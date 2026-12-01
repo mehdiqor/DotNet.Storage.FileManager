@@ -4,6 +4,7 @@ using FileManager.Uploads;
 using FileManager.Files;
 using FileManager.Scanning;
 using FileManager.Operations;
+using FileManager.Import;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -41,6 +42,7 @@ public static class FileManagerRegistration
             services.AddScoped<ScanState>();
             services.AddScoped<StorageLocations>();
             services.AddScoped<VerifiedObjectTransfer>();
+            services.AddScoped<IHistoricalFileImport, HistoricalFileImport>();
             services.AddScoped<IStorageMigration, StorageMigration>();
             services.AddScoped<IStorageInventory, StorageInventory>();
             services.AddScoped<IRepresentationOptimizer, RepresentationOptimizer>();

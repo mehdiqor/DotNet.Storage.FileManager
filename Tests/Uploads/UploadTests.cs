@@ -1,3 +1,7 @@
+using FileManager.Operations;
+using FileManager.Common.Options;
+using FileManager.Infrastructure.Services;
+using Microsoft.Extensions.Options;
 using FileManager.Application.DTOs;
 using FileManager.Application.Interfaces;
 using FileManager.Domain.Exceptions;
@@ -39,6 +43,40 @@ public sealed class UploadTests
     [StorageFact(Filer)]
     public async Task SeaweedFilerSupportsPrivateServerStreaming() =>
         await VerifyStoreAsync(Filer, (files, configuration) => files.UseSeaweedFs(configuration), false);
+
+    [StorageFact(MinIo, Gateway, "FILEMANAGER_TEST_MONGO")]
+    public async Task MovesCommittedMongoContentFromMinIoToSeaweed()
+    {
+        var config = new ConfigurationManager();
+        config["Endpoint"] = Environment.GetEnvironmentVariable(MinIo);
+        config["AccessKey"] = "fmtestuser";
+        config["SecretKey"] = "fmtestpassword";
+        config["BucketName"] = $"fm-{Guid.NewGuid():N}";
+        using var target = new S3Service(Options.Create(new S3Options
+        {
+            ServiceUrl = Environment.GetEnvironmentVariable(Gateway) ?? throw new InvalidOperationException("Set fixture endpoint."),
+            AccessKey = "fmtestuser", SecretKey = "fmtestpassword", BucketName = $"fm-{Guid.NewGuid():N}",
+            ForcePathStyle = true, StoreIdentity = "fixture-target"
+        }));
+        await using var catalog = await UploadCatalog.CreateAsync(files =>
+            files.UseMinIo(config).AddStorageLocation(_ => target), useMongo: true);
+        await using var scope = catalog.Provider.CreateAsyncScope();
+        var provider = scope.ServiceProvider;
+        var source = provider.GetRequiredService<IObjectStorage>();
+        await source.EnsureBucketAsync();
+        await target.EnsureBucketAsync();
+        var stored = await UploadGeneratedAsync(catalog.Provider, "cross-provider");
+        var migration = provider.GetRequiredService<IStorageMigration>();
+        var request = new StorageMigrationRequest(Guid.NewGuid(), source.Identity, target.Identity, DryRun: false);
+        var moved = await migration.RunAsync(Actor, request);
+        Assert.Equal(MigrationOutcome.Migrated, Assert.Single(moved.Objects).Outcome);
+        Assert.Empty((await migration.RunAsync(Actor, request)).Objects);
+
+        var snapshot = await provider.GetRequiredService<IMetadataStore>().FindAsync(stored.FileId);
+        Assert.Equal(target.Identity, snapshot?.Versions.Single(blob => blob.Id == snapshot.ActiveBlobId).Store);
+        await using var output = await provider.GetRequiredService<IFileManager>().Files.OpenAsync(Actor, stored.FileId, range: "bytes=-1");
+        Assert.Equal(11, output.Content.ReadByte());
+    }
 
     [Theory]
     [InlineData("image/png", null, 64, FileError.SignatureMismatch)]

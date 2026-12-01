@@ -28,7 +28,7 @@ internal sealed class UploadSpool(FileUploadOptions options)
 
         var destination = new FileStream(path, streamOptions);
         var buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
-        var prefix = new byte[12];
+        var prefix = new byte[4096];
         var prefixLength = 0;
         var length = 0L;
 
@@ -63,7 +63,11 @@ internal sealed class UploadSpool(FileUploadOptions options)
                 throw new FileOperationException(FileError.LengthMismatch);
             if (expected.Sha256 is { } declaredHash && !digest.Equals(declaredHash, StringComparison.OrdinalIgnoreCase))
                 throw new FileOperationException(FileError.DigestMismatch);
-            if (!FileSignature.Matches(expected.MediaType, prefix.AsSpan(0, prefixLength)))
+            var header = prefix.AsMemory(0, prefixLength);
+            var validFormat = options.CustomSignatures.TryGetValue(expected.MediaType, out var custom)
+                ? custom(header)
+                : MediaFormatCatalog.Matches(expected.MediaType, header.Span);
+            if (!validFormat)
                 throw new FileOperationException(FileError.SignatureMismatch);
 
             await destination.FlushAsync(ct);

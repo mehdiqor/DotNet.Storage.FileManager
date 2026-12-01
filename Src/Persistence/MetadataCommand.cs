@@ -82,3 +82,11 @@ public sealed record RejectUploadTarget(Guid FileId, Guid OperationId, long Expe
 /// <summary>Records a positive verdict independently verified against the exact physical bytes.</summary>
 public sealed record QuarantineVerifiedBlob(Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At,
     Guid BlobId, string Sha256, BlobScan Scan) : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record PublishStoredRepresentation(Guid FileId, Guid OperationId, long ExpectedRevision,
+    DateTimeOffset At, RepresentationSlot Slot, Guid SourceBlobId, BlobVersion Blob, bool PreserveBytes,
+    Guid? WorkId = null, Guid? LeaseId = null, DateTimeOffset? RetireAfter = null)
+    : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record FinishRetirement(Guid FileId, Guid OperationId, long ExpectedRevision,
+    DateTimeOffset At, Guid WorkId, Guid LeaseId) : MetadataCommand(FileId, OperationId, ExpectedRevision, At);

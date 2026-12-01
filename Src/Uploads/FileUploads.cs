@@ -1,3 +1,4 @@
+using FileManager.Operations;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Collections.Immutable;
@@ -8,7 +9,7 @@ using FileManager.Persistence;
 
 namespace FileManager.Uploads;
 
-internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storage, FileAccess access,
+internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storage, StorageLocations locations, FileAccess access,
     UploadValidation validation, UploadSpool spool, BlobPublisher publisher, FileUploadOptions options,
     TimeProvider clock, ILogger<FileUploads>? logger = null) : IFileUploads
 {
@@ -35,7 +36,7 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
             return target.ToResponse(file.Id, blob);
 
         DemandActive(file, batch);
-        await storage.PutAsync(StageKey(file.Id, batch.Id, target.Id), verified.Stream, verified.Length,
+        await Stage(batch).PutAsync(StageKey(file.Id, batch.Id, target.Id), verified.Stream, verified.Length,
             target.MediaType, cancellationToken);
         return await PublishAsync(file, batch, target, verified, purpose, null, cancellationToken);
     }
@@ -111,7 +112,8 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
         CancellationToken cancellationToken = default)
     {
         var file = await access.FindAuthorizedAsync(metadata, actor, notice.FileId, FilePermission.NotifyUpload, cancellationToken);
-        if (notice.Store != storage.Identity || string.IsNullOrWhiteSpace(notice.Version) ||
+        var (batch, _) = FindTarget(file, notice.SessionId, notice.TargetId);
+        if (notice.Store != Stage(batch).Identity || string.IsNullOrWhiteSpace(notice.Version) ||
             notice.Key != StageKey(notice.FileId, notice.SessionId, notice.TargetId))
             throw new FileOperationException(FileError.InvalidUpload);
 
@@ -158,7 +160,7 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
                     var now = clock.GetUtcNow();
                     if (batch.ExpiresAt.AddMinutes(1) <= now)
                     {
-                        await storage.DeleteAsync(StageKey(file.Id, batch.Id, target.Id), cancellationToken);
+                        await Stage(batch).DeleteAsync(StageKey(file.Id, batch.Id, target.Id), cancellationToken);
                     }
                     else if (batch.ExpiresAt > now && target.PublishedBlobId is null &&
                              file.State is FileLifecycle.Pending or FileLifecycle.Available)
@@ -220,7 +222,8 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
 
         DemandActive(file, batch);
         var key = StageKey(file.Id, sessionId, targetId);
-        var staged = await storage.StatAsync(key, ct) ?? throw new FileOperationException(FileError.Unavailable);
+        var bucket = Stage(batch);
+        var staged = await bucket.StatAsync(key, ct) ?? throw new FileOperationException(FileError.Unavailable);
         if (expectedVersion is not null &&
             !SameVersion(expectedVersion, staged.VersionId) && !SameVersion(expectedVersion, staged.ETag))
             throw new FileOperationException(FileError.Conflict);
@@ -238,7 +241,7 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
             if (expected.DeclaredLength is { } exact && exact != staged.Length)
                 throw new FileOperationException(FileError.LengthMismatch);
 
-            await using var source = await storage.OpenAsync(key, expected: staged, cancellationToken: ct);
+            await using var source = await bucket.OpenAsync(key, expected: staged, cancellationToken: ct);
             await using var verified = await spool.VerifyAsync(source.Content,
                 expected with { DeclaredLength = staged.Length }, purpose, ct);
             return await PublishAsync(file, batch, target, verified, purpose, version, ct);
@@ -297,7 +300,7 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
         {
             foreach (var target in batch.Targets.Where(target => target.PublishedBlobId is null))
             {
-                links[target.Id] = await storage.SignAsync(StageKey(file.Id, batch.Id, target.Id),
+                links[target.Id] = await Stage(batch).SignAsync(StageKey(file.Id, batch.Id, target.Id),
                     ObjectLinkAccess.Write, batch.ExpiresAt, target.MediaType, ct);
             }
         }
@@ -313,7 +316,7 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
         if (thumbnail is not null)
             targets.Add(CreateTarget(RepresentationSlot.Thumbnail, thumbnail));
 
-        return new(id, fingerprint, clock.GetUtcNow().Add(options.SessionLifetime), direct, targets.ToImmutable());
+        return new(id, fingerprint, clock.GetUtcNow().Add(options.SessionLifetime), direct, targets.ToImmutable(), locations.For(StorageArea.Temporary).Identity);
     }
 
     private void DemandActive(FileSnapshot file, UploadBatch batch)
@@ -326,9 +329,13 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
 
     private void RequirePrivateLinks()
     {
-        if (!storage.SupportsPrivateLinks)
+        if (!locations.For(StorageArea.Temporary).SupportsPrivateLinks)
             throw new FileOperationException(FileError.PrivateLinksUnsupported);
     }
+
+    private IObjectStorage Stage(UploadBatch batch) => batch.StagingStore is { } identity
+        ? locations.Find(identity) ?? throw new FileOperationException(FileError.Unavailable)
+        : storage;
 
     private static UploadTargetState CreateTarget(RepresentationSlot slot, UploadContent content) =>
         new(Guid.NewGuid(), slot, content.MediaType, content.DeclaredLength, content.Sha256?.ToUpperInvariant());

@@ -1,3 +1,4 @@
+using FileManager.Operations;
 using FileManager.Scanning;
 using FileManager.Application.DTOs;
 using System.Security.Cryptography;
@@ -7,8 +8,10 @@ using FileManager.Persistence;
 
 namespace FileManager.Uploads;
 
-internal sealed class BlobPublisher(IMetadataStore metadata, IObjectStorage storage, ScanCoordinator scanner, TimeProvider clock)
+internal sealed class BlobPublisher(IMetadataStore metadata, StorageLocations locations, ScanCoordinator scanner, TimeProvider clock)
 {
+    private IObjectStorage Storage => locations.Primary;
+
     internal const string ContentReferenceKind = "filemanager:content";
 
     internal async Task<BlobVersion> PublishAsync(FileSnapshot file, UploadTargetState target,
@@ -18,15 +21,16 @@ internal sealed class BlobPublisher(IMetadataStore metadata, IObjectStorage stor
         {
             var key = $"objects/{file.Id:N}/{target.Id:N}/{upload.Digest}";
             var persisted = await WriteVerifiedAsync(key, target.MediaType, upload, ct);
+            OperationMetrics.Uploaded.Add(upload.Length);
             var verdict = await ScanAsync(upload, file.Upload.Name, ct);
-            return new(target.Id, storage.Identity, key, upload.Digest, upload.Length,
+            return new(target.Id, Storage.Identity, key, upload.Digest, upload.Length,
                 target.MediaType, clock.GetUtcNow(), ETag: persisted.ETag, VersionId: persisted.VersionId, Scan: verdict);
         }
 
         var scope = AnchorScope(file.Upload.OwnerScope);
         var identity = IntentHash.Compute(new
         {
-            storage.Identity,
+            Storage.Identity,
             ScannerPolicy = scanner.Policy,
             file.Upload.Purpose,
             target.MediaType,
@@ -51,7 +55,7 @@ internal sealed class BlobPublisher(IMetadataStore metadata, IObjectStorage stor
                     if (verdict?.Verdict == ScanVerdict.Infected)
                         positive = verdict;
                     var now = clock.GetUtcNow();
-                    var blob = new BlobVersion(anchor.Id, storage.Identity, key, upload.Digest, upload.Length,
+                    var blob = new BlobVersion(anchor.Id, Storage.Identity, key, upload.Digest, upload.Length,
                         target.MediaType, now, ETag: persisted.ETag, VersionId: persisted.VersionId, Scan: verdict);
                     await metadata.ApplyAsync(new AttachVerifiedBlob(anchor.Id, Guid.NewGuid(), anchor.Revision, now, blob), ct);
                 }
@@ -116,12 +120,12 @@ internal sealed class BlobPublisher(IMetadataStore metadata, IObjectStorage stor
     private async Task<StoredObject> WriteVerifiedAsync(string key, string mediaType, VerifiedUpload upload, CancellationToken ct)
     {
         upload.Stream.Position = 0;
-        await storage.PutAsync(key, upload.Stream, upload.Length, mediaType, ct);
-        var persisted = await storage.StatAsync(key, ct);
+        await Storage.PutAsync(key, upload.Stream, upload.Length, mediaType, ct);
+        var persisted = await Storage.StatAsync(key, ct);
         if (persisted is null || persisted.Length != upload.Length)
             throw new FileOperationException(FileError.LengthMismatch);
 
-        await using var saved = await storage.OpenAsync(key, expected: persisted, cancellationToken: ct);
+        await using var saved = await Storage.OpenAsync(key, expected: persisted, cancellationToken: ct);
         var digest = await SHA256.HashDataAsync(saved.Content, ct);
         if (!Convert.ToHexString(digest).Equals(upload.Digest, StringComparison.Ordinal))
             throw new FileOperationException(FileError.DigestMismatch);

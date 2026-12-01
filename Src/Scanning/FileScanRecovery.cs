@@ -1,10 +1,11 @@
 using FileManager.Application.DTOs;
 using FileManager.Application.Interfaces;
 using FileManager.Persistence;
+using FileManager.Operations;
 
 namespace FileManager.Scanning;
 
-internal sealed class FileScanRecovery(IMetadataStore metadata, IObjectStorage storage,
+internal sealed class FileScanRecovery(IMetadataStore metadata, StorageLocations locations,
     ScanCoordinator scanner, FileScanningOptions options, TimeProvider clock) : IFileScanRecovery
 {
     public async Task<ScanRecoveryReport> RunAsync(Guid? after = null, int limit = 100,
@@ -22,12 +23,13 @@ internal sealed class FileScanRecovery(IMetadataStore metadata, IObjectStorage s
 
             foreach (var work in file.Work.Where(value => value.Kind == MetadataWorkKind.Scan))
             {
-                var blob = file.Versions.FirstOrDefault(value => value.Id == work.Id && value.Store == storage.Identity);
+                var blob = file.Versions.FirstOrDefault(value => value.Id == work.Id);
                 if (blob?.Scan is null)
                     continue;
 
                 var now = clock.GetUtcNow();
                 var age = now - blob.VerifiedAt;
+                OperationMetrics.WorkLag.Record(age.TotalSeconds);
                 if (oldest is null || oldest < age)
                     oldest = age;
 
@@ -78,6 +80,8 @@ internal sealed class FileScanRecovery(IMetadataStore metadata, IObjectStorage s
             }
 
             var verdict = await scan;
+            if (verdict.Verdict == ScanVerdict.Unscanned)
+                OperationMetrics.Retries.Add(1);
             var backoff = TimeSpan.FromSeconds(Math.Min(3600, 5 * Math.Pow(2, Math.Min(attempts, 12))));
             var updated = await ApplyAsync(fileId, (file, now) => new RecordScan(fileId, Guid.NewGuid(),
                 file.Revision, now, blob.Id, lease, verdict, now.Add(backoff)), ct);
@@ -104,6 +108,10 @@ internal sealed class FileScanRecovery(IMetadataStore metadata, IObjectStorage s
         var prior = blob.Scan ?? throw new InvalidOperationException("The selected scan job has no policy.");
         if (prior.Policy != scanner.Policy)
             return prior with { Verdict = ScanVerdict.Unscanned, Reason = ScanReason.PolicyUnavailable, CheckedAt = clock.GetUtcNow() };
+
+        var storage = locations.Find(blob.Store);
+        if (storage is null)
+            return prior with { Verdict = ScanVerdict.Unscanned, Reason = ScanReason.ObjectUnavailable, CheckedAt = clock.GetUtcNow() };
 
         var stored = await storage.StatAsync(blob.Key, ct, blob.VersionId);
         if (stored is null || stored.Length != blob.Length || (blob.ETag is { } etag && etag != stored.ETag))

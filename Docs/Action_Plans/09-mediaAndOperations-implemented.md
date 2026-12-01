@@ -26,3 +26,7 @@ Optional media integration, worker scheduling, object cleanup, storage migration
 ## Dependencies and risks
 
 Depends on 05, 06 and 08. Exercise jobs on supported stores with observation disabled as well as enabled.
+
+## Deviations
+
+The supplied optimizer handles static PNG and lossless MP4 remux. Other catalog formats can be uploaded without being optimized. The host schedules bounded pages. Inventory removes expired staging and tombstoned-file objects, and reports ambiguous live-file objects for review. See [measurements and operational behavior](../operations.md).

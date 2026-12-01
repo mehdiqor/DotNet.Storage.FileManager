@@ -3,6 +3,7 @@ using FileManager.Persistence;
 using FileManager.Uploads;
 using FileManager.Files;
 using FileManager.Scanning;
+using FileManager.Operations;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -38,6 +39,11 @@ public static class FileManagerRegistration
             services.AddScoped<BlobPublisher>();
             services.AddScoped<ScanCoordinator>();
             services.AddScoped<ScanState>();
+            services.AddScoped<StorageLocations>();
+            services.AddScoped<VerifiedObjectTransfer>();
+            services.AddScoped<IStorageMigration, StorageMigration>();
+            services.AddScoped<IStorageInventory, StorageInventory>();
+            services.AddScoped<IRepresentationOptimizer, RepresentationOptimizer>();
             services.AddScoped<IFileUploads, FileUploads>();
             services.TryAddSingleton<FileLifecycleOptions>();
             services.AddScoped<IFileReader, FileReader>();

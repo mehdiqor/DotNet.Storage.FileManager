@@ -1,3 +1,4 @@
+using FileManager.Operations;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using FileManager.Application.Interfaces;
@@ -7,7 +8,7 @@ using FileManager.Uploads;
 
 namespace FileManager.Files;
 
-internal sealed class FileCleanup(IMetadataStore metadata, IObjectStorage storage,
+internal sealed class FileCleanup(IMetadataStore metadata, StorageLocations locations,
     FileLifecycleOptions options, TimeProvider clock, ILogger<FileCleanup>? logger = null)
 {
     private readonly ILogger<FileCleanup> _logger = logger ?? NullLogger<FileCleanup>.Instance;
@@ -39,6 +40,8 @@ internal sealed class FileCleanup(IMetadataStore metadata, IObjectStorage storag
                 continue;
             }
 
+            if (file.State == FileLifecycle.Available)
+                await RetireAsync(file, ct);
             if (file.State == FileLifecycle.Deleting && await DeleteBytesAsync(file, ct))
                 deleted++;
         }
@@ -70,7 +73,8 @@ internal sealed class FileCleanup(IMetadataStore metadata, IObjectStorage storag
         var work = file.Work.FirstOrDefault(value => value.Kind == MetadataWorkKind.Cleanup);
         var now = clock.GetUtcNow();
         if (work is null || work.NotBefore > now || work.LeaseUntil > now ||
-            file.Versions.Any(blob => blob.Store != storage.Identity))
+            file.Versions.Any(blob => locations.Find(blob.Store) is null) ||
+            file.Uploads.Any(batch => batch.StagingStore is { } location && locations.Find(location) is null))
             return false;
 
         var lease = Guid.NewGuid();
@@ -81,23 +85,23 @@ internal sealed class FileCleanup(IMetadataStore metadata, IObjectStorage storag
 
         _logger.LogInformation("Cleaning up file {FileId}", file.Id);
         foreach (var blob in file.Versions)
-        {
-            if (blob.ContentAnchorId is { } anchor)
-                await RemovePinAsync(anchor, BlobPublisher.ContentReference(file.Id, blob.Id), ct);
-            else if (blob.VersionId is { } version)
-                await storage.DeleteVersionAsync(blob.Key, version, ct);
-            else
-                await storage.DeleteAsync(blob.Key, ct);
-        }
+            await DeleteRepresentationAsync(file.Id, blob, ct);
 
-        if (file.Upload.IsContentAnchor)
+        var bucketIds = file.Versions.Select(blob => blob.Store).Concat(file.Uploads.Select(batch => batch.StagingStore).OfType<string>())
+            .Append(locations.Default.Identity).Append(locations.Primary.Identity).Distinct();
+        foreach (var bucket in bucketIds)
         {
-            await DeletePrefixAsync($"content/{file.Id:N}/", ct);
-        }
-        else
-        {
-            await DeletePrefixAsync($"objects/{file.Id:N}/", ct);
-            await DeletePrefixAsync($"staging/{file.Id:N}/", ct);
+            if (locations.Find(bucket) is not { } storage)
+                continue;
+            if (file.Upload.IsContentAnchor)
+            {
+                await DeletePrefixAsync(storage, $"content/{file.Id:N}/", ct);
+            }
+            else
+            {
+                await DeletePrefixAsync(storage, $"objects/{file.Id:N}/", ct);
+                await DeletePrefixAsync(storage, $"staging/{file.Id:N}/", ct);
+            }
         }
 
         var completed = await metadata.ApplyAsync(new ReleaseWork(file.Id, Guid.NewGuid(), revision,
@@ -105,8 +109,53 @@ internal sealed class FileCleanup(IMetadataStore metadata, IObjectStorage storag
         if (completed.Outcome != MetadataOutcome.Applied)
             return false;
 
+        OperationMetrics.Cleanup.Add(1);
         _logger.LogInformation("Cleaned up file {FileId}", file.Id);
         return true;
+    }
+
+    private async Task RetireAsync(FileSnapshot file, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var due = file.Work.FirstOrDefault(work => work.Kind == MetadataWorkKind.RetireRepresentation &&
+            work.NotBefore <= now && !(work.LeaseUntil > now));
+        if (due?.TargetBlob is not { } target ||
+            file.Versions.FirstOrDefault(blob => blob.Id == target) is not { } version || locations.Find(version.Store) is null)
+            return;
+
+        var lease = Guid.NewGuid();
+        var claimed = await metadata.ApplyAsync(new ClaimWork(file.Id, Guid.NewGuid(), file.Revision, now,
+            due.Id, lease, now.Add(options.CleanupLease)), ct);
+        if (claimed.Outcome != MetadataOutcome.Applied)
+            return;
+
+        var latest = await metadata.FindAsync(file.Id, ct);
+        now = clock.GetUtcNow();
+        if (latest?.State != FileLifecycle.Available || latest.ActiveBlobId == target || latest.ThumbnailBlobId == target ||
+            !latest.Work.Any(work => work.Id == due.Id && work.LeaseId == lease && work.LeaseUntil > now))
+            return;
+
+        await DeleteRepresentationAsync(file.Id, version, ct);
+        var finished = await metadata.ApplyAsync(new FinishRetirement(file.Id, Guid.NewGuid(), latest.Revision, clock.GetUtcNow(),
+            due.Id, lease), ct);
+        if (finished.Outcome == MetadataOutcome.Applied)
+            OperationMetrics.Cleanup.Add(1);
+    }
+
+    private async Task DeleteRepresentationAsync(Guid file, BlobVersion blob, CancellationToken ct)
+    {
+        if (blob.ContentAnchorId is { } anchor)
+        {
+            await RemovePinAsync(anchor, BlobPublisher.ContentReference(file, blob.Id), ct);
+        }
+        else
+        {
+            var storage = locations.Find(blob.Store) ?? throw new FileOperationException(FileError.Unavailable);
+            if (blob.VersionId is { } version)
+                await storage.DeleteVersionAsync(blob.Key, version, ct);
+            else
+                await storage.DeleteAsync(blob.Key, ct);
+        }
     }
 
     private async Task RemovePinAsync(Guid id, HostReference reference, CancellationToken ct)
@@ -126,7 +175,7 @@ internal sealed class FileCleanup(IMetadataStore metadata, IObjectStorage storag
         throw new FileOperationException(FileError.Conflict);
     }
 
-    private async Task DeletePrefixAsync(string prefix, CancellationToken ct)
+    private async Task DeletePrefixAsync(IObjectStorage storage, string prefix, CancellationToken ct)
     {
         var keys = new List<string>(100);
         await foreach (var entry in storage.ListAsync(prefix, ct))

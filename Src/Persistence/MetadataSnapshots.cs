@@ -7,7 +7,7 @@ namespace FileManager.Persistence;
 public enum FileLifecycle { Pending, Available, Deleting, Deleted }
 
 /// <summary>Processing or recovery work coordinated through expiring leases.</summary>
-public enum MetadataWorkKind { Cleanup, Verify, Scan, Optimize }
+public enum MetadataWorkKind { Cleanup, Verify, Scan, Optimize, RetireRepresentation }
 
 /// <summary>A durable claim for one scoped upload intent.</summary>
 public sealed record UploadSession(
@@ -17,7 +17,7 @@ public sealed record UploadSession(
 /// <summary>A verified, immutable representation of a file.</summary>
 public sealed record BlobVersion(
     Guid Id, string Store, string Key, string Sha256, long Length, string ContentType, DateTimeOffset VerifiedAt,
-    Guid? ContentAnchorId = null, string? ETag = null, string? VersionId = null, BlobScan? Scan = null, Guid? PreviousBlobId = null);
+    Guid? ContentAnchorId = null, string? ETag = null, string? VersionId = null, BlobScan? Scan = null, Guid? PreviousBlobId = null, bool Optimized = false);
 
 /// <summary>Scan outcome for exact immutable bytes and their policy.</summary>
 public sealed record BlobScan(string Policy, ScanVerdict Verdict, ScanReason? Reason, DateTimeOffset CheckedAt);
@@ -27,7 +27,7 @@ public sealed record HostReference(string Kind, string RecordId, string Slot);
 
 /// <summary>A lease token fences completion by workers under a previous claim.</summary>
 public sealed record MetadataWork(
-    Guid Id, MetadataWorkKind Kind, DateTimeOffset NotBefore, Guid? LeaseId = null, DateTimeOffset? LeaseUntil = null, int Attempts = 0);
+    Guid Id, MetadataWorkKind Kind, DateTimeOffset NotBefore, Guid? LeaseId = null, DateTimeOffset? LeaseUntil = null, int Attempts = 0, Guid? TargetBlob = null);
 
 /// <summary>A transport-neutral event captured with its originating metadata change.</summary>
 public sealed record MetadataEvent(
@@ -59,4 +59,4 @@ public sealed record UploadTargetState(
 
 public sealed record UploadBatch(
     Guid Id, string Fingerprint, DateTimeOffset ExpiresAt, bool Direct,
-    ImmutableArray<UploadTargetState> Targets);
+    ImmutableArray<UploadTargetState> Targets, string? StagingStore = null);

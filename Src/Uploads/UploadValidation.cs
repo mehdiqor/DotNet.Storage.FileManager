@@ -48,7 +48,7 @@ internal sealed class UploadValidation(FileUploadOptions options)
     internal void ValidateContent(UploadContent content, UploadPurpose rule)
     {
         Demand(_content.Validate(content));
-        if (!rule.MediaTypes.Contains(content.MediaType) || !FileSignature.IsKnown(content.MediaType))
+        if (!rule.MediaTypes.Contains(content.MediaType) || (!MediaFormatCatalog.IsKnown(content.MediaType) && !options.CustomSignatures.ContainsKey(content.MediaType)))
             throw new FileOperationException(FileError.UnsupportedFormat);
         if (content.DeclaredLength > rule.MaximumBytes)
             throw new FileOperationException(FileError.TooLarge);
@@ -59,26 +59,4 @@ internal sealed class UploadValidation(FileUploadOptions options)
         if (validation.Errors.FirstOrDefault() is { } failure)
             throw new FileOperationException(Enum.Parse<FileError>(failure.ErrorCode));
     }
-}
-
-internal static class FileSignature
-{
-    private static readonly HashSet<string> Formats = new(StringComparer.Ordinal)
-    {
-        "application/octet-stream", "application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "video/mp4"
-    };
-
-    internal static bool IsKnown(string mediaType) => Formats.Contains(mediaType);
-
-    internal static bool Matches(string mediaType, ReadOnlySpan<byte> prefix) => mediaType switch
-    {
-        "application/octet-stream" => true,
-        "application/pdf" => prefix.StartsWith("%PDF-"u8),
-        "image/png" => prefix.StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
-        "image/jpeg" => prefix.StartsWith(new byte[] { 255, 216, 255 }),
-        "image/gif" => prefix.StartsWith("GIF87a"u8) || prefix.StartsWith("GIF89a"u8),
-        "image/webp" => prefix.Length >= 12 && prefix[..4].SequenceEqual("RIFF"u8) && prefix[8..12].SequenceEqual("WEBP"u8),
-        "video/mp4" => prefix.Length >= 12 && prefix[4..8].SequenceEqual("ftyp"u8),
-        _ => false
-    };
 }

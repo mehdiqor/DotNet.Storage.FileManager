@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Optional verified ImageMagick and FFmpeg optimization for FileManager.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Src/FileManager.csproj" />
+  </ItemGroup>
+</Project>

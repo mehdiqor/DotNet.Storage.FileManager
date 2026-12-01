@@ -10,7 +10,7 @@ internal sealed record FileDocument(
 
 internal sealed record ChildDocument(
     [property: BsonId] string Id, string FileId, long Sequence, string Payload,
-    string? Location = null, long? Due = null);
+    string? Location = null, long? Due = null, bool Retired = false);
 
 internal sealed record OperationDocument(
     [property: BsonId] string Id, string Fingerprint, string FileId, long Revision);

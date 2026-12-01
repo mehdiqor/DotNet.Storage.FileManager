@@ -171,6 +171,10 @@ internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHan
                 cancellationToken: ct);
         }
 
+        foreach (var removed in (current?.Versions ?? []).Where(blob => next.Versions.All(version => version.Id != blob.Id)))
+            await catalog.Versions.UpdateOneAsync(session, row => row.Id == $"{id}:{Key(removed.Id)}",
+                Builders<ChildDocument>.Update.Set(row => row.Retired, true), cancellationToken: ct);
+
         await ReconcileAsync(catalog.References, session, current?.References ?? [], next.References,
             reference => new($"{id}:{Hash(Write(reference))}", id, next.Revision, Write(reference)), ct);
         await ReconcileAsync(catalog.Work, session, current?.Work ?? [], next.Work,
@@ -207,7 +211,8 @@ internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHan
 
     private static async Task<List<ChildDocument>> ChildrenAsync(IMongoCollection<ChildDocument> collection,
         IClientSessionHandle session, string file, CancellationToken ct) =>
-        await collection.Find(session, row => row.FileId == file)
+        await collection.Find(session, Builders<ChildDocument>.Filter.Eq(row => row.FileId, file) &
+                Builders<ChildDocument>.Filter.Ne(row => row.Retired, true))
             .SortBy(row => row.Sequence).ThenBy(row => row.Id).ToListAsync(ct);
 
     private async Task<MetadataResult?> ReplayAsync(IClientSessionHandle session, MetadataCommand command,

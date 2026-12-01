@@ -144,12 +144,15 @@ internal sealed class FixtureClock : TimeProvider
     internal void Advance(TimeSpan amount) => Interlocked.Add(ref _ticks, amount.Ticks);
 }
 
-internal sealed class FixtureStorage : IObjectStorage
+internal sealed class FixtureStorage(string identity = "fixture") : IObjectStorage
 {
     private readonly ConcurrentDictionary<string, (byte[] Bytes, StoredObject Metadata)> _objects = new();
     internal bool InterruptNextContentWrite { get; set; }
+    internal bool CorruptNextWrite { get; set; }
+    internal bool InterruptNextWrite { get; set; }
+    internal bool InterruptNextDelete { get; set; }
 
-    public string Identity => "fixture";
+    public string Identity => identity;
     public bool SupportsPrivateLinks => false;
 
     public Task EnsureBucketAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
@@ -164,7 +167,19 @@ internal sealed class FixtureStorage : IObjectStorage
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, cancellationToken);
         var bytes = buffer.ToArray();
+        if (CorruptNextWrite)
+        {
+            CorruptNextWrite = false;
+            bytes[0] ^= 0xFF;
+        }
+
         _objects[key] = (bytes, new(bytes.Length, Convert.ToHexString(SHA256.HashData(bytes)), MediaType: mediaType));
+        if (InterruptNextWrite)
+        {
+            InterruptNextWrite = false;
+            throw new IOException("Fixture lost the storage response after writing content.");
+        }
+
         if (InterruptNextContentWrite && key.StartsWith("content/", StringComparison.Ordinal))
         {
             InterruptNextContentWrite = false;
@@ -194,6 +209,12 @@ internal sealed class FixtureStorage : IObjectStorage
     public Task DeleteAsync(string key, CancellationToken cancellationToken = default)
     {
         _objects.TryRemove(key, out _);
+        if (InterruptNextDelete)
+        {
+            InterruptNextDelete = false;
+            throw new IOException("Fixture lost the storage response after deletion.");
+        }
+
         return Task.CompletedTask;
     }
 

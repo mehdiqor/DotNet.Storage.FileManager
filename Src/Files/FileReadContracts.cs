@@ -1,3 +1,4 @@
+using FileManager.Operations;
 using FileManager.Application.DTOs;
 using FileManager.Persistence;
 
@@ -22,13 +23,14 @@ public sealed class FileDownload : IAsyncDisposable
     internal FileDownload(StorageRead read, string name, string mediaType, long totalLength, ObjectRange? range)
     {
         _read = read;
+        Content = new MeteredReadStream(read.Content);
         Name = name;
         MediaType = mediaType;
         TotalLength = totalLength;
         Range = range;
     }
 
-    public Stream Content => _read.Content;
+    public Stream Content { get; }
     public string Name { get; }
     public string MediaType { get; }
     public long TotalLength { get; }

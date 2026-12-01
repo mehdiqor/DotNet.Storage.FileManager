@@ -72,6 +72,8 @@ public static class MetadataTransitions
                 attach.At < current.Upload.ExpiresAt => SetBlob(current, attach.Blob),
             SwitchRepresentation replace when current.State == FileLifecycle.Available =>
                 SetBlob(current, replace.Blob),
+            PublishStoredRepresentation stored => PublishStored(current, stored),
+            FinishRetirement retired => Retire(current, retired),
             BeginUploadBatch begin when current.State == FileLifecycle.Available && !current.Upload.IsContentAnchor &&
                 current.Uploads.All(batch => batch.Id != begin.Batch.Id &&
                     (batch.ExpiresAt <= begin.At || batch.Targets.All(target => target.PublishedBlobId is not null))) =>
@@ -122,8 +124,66 @@ public static class MetadataTransitions
         AttachVerifiedBlob attach => attach.Blob,
         SwitchRepresentation replace => replace.Blob,
         PublishUploadTarget publish => publish.Blob,
+        PublishStoredRepresentation publish => publish.Blob,
         _ => null
     };
+
+    private static FileSnapshot? PublishStored(FileSnapshot file, PublishStoredRepresentation command)
+    {
+        var active = command.Slot == RepresentationSlot.Main ? file.ActiveBlobId : file.ThumbnailBlobId;
+        var source = file.Versions.FirstOrDefault(blob => blob.Id == command.SourceBlobId);
+        if (file.State != FileLifecycle.Available || file.Upload.IsContentAnchor ||
+            active != command.SourceBlobId || source is null ||
+            file.Versions.Any(blob => blob.Id == command.Blob.Id))
+            return null;
+
+        var work = file.Work;
+        if (command.WorkId is { } id)
+        {
+            var lease = work.FirstOrDefault(value => value.Id == id && value.Kind == MetadataWorkKind.Optimize &&
+                value.LeaseId == command.LeaseId && value.LeaseUntil > command.At);
+            if (lease is null)
+                return null;
+
+            work = work.Remove(lease);
+        }
+        else if (!command.PreserveBytes)
+        {
+            return null;
+        }
+
+        if (source.ContentType != command.Blob.ContentType ||
+            (command.PreserveBytes && (source.Sha256 != command.Blob.Sha256 || source.Length != command.Blob.Length)) ||
+            (!command.PreserveBytes && command.Blob.Length >= source.Length))
+            return null;
+
+        var updated = command.Blob with { PreviousBlobId = source.Id };
+        if (command.RetireAfter is { } deadline)
+            work = work.Add(new(command.OperationId, MetadataWorkKind.RetireRepresentation, deadline, TargetBlob: source.Id));
+
+        return file with
+        {
+            Versions = file.Versions.Add(updated),
+            ActiveBlobId = command.Slot == RepresentationSlot.Main ? updated.Id : file.ActiveBlobId,
+            ThumbnailBlobId = command.Slot == RepresentationSlot.Thumbnail ? updated.Id : file.ThumbnailBlobId,
+            Work = AddScanWork(file with { Work = work }, updated, command.At)
+        };
+    }
+
+    private static FileSnapshot? Retire(FileSnapshot file, FinishRetirement command)
+    {
+        var work = file.Work.FirstOrDefault(value => value.Id == command.WorkId && value.Kind == MetadataWorkKind.RetireRepresentation &&
+            value.LeaseId == command.LeaseId && value.LeaseUntil > command.At);
+        if (work?.TargetBlob is not { } target || file.State != FileLifecycle.Available ||
+            target == file.ActiveBlobId || target == file.ThumbnailBlobId)
+            return null;
+
+        return file with
+        {
+            Versions = file.Versions.RemoveAll(blob => blob.Id == target),
+            Work = file.Work.RemoveAll(item => item.Id == work.Id || (item.Kind == MetadataWorkKind.Scan && item.Id == target))
+        };
+    }
 
     private static FileSnapshot? Publish(FileSnapshot file, PublishUploadTarget command)
     {
@@ -282,6 +342,15 @@ public static class MetadataTransitions
             file.State == FileLifecycle.Deleted)
             return null;
 
+        if (work.Kind == MetadataWorkKind.RetireRepresentation &&
+            (work.TargetBlob is not { } target || file.ActiveBlobId == target || file.ThumbnailBlobId == target ||
+             file.Work.Any(value => value.Kind == MetadataWorkKind.Scan && value.Id == target && value.LeaseUntil > command.At)))
+            return null;
+
+        if (work.Kind == MetadataWorkKind.Scan &&
+            file.Work.Any(value => value.Kind == MetadataWorkKind.RetireRepresentation && value.TargetBlob == work.Id))
+            return null;
+
         if (work.Kind == MetadataWorkKind.Cleanup)
         {
             if (file.References.Length > 0 ||
@@ -313,6 +382,9 @@ public static class MetadataTransitions
 
         if (!command.Completed)
             return file with { Work = file.Work.Replace(work, work with { LeaseId = null, LeaseUntil = null }) };
+
+        if (work.Kind == MetadataWorkKind.RetireRepresentation)
+            return null;
 
         if (work.Kind == MetadataWorkKind.Scan && file.Versions.Any(blob => blob.Id == work.Id && blob.Scan is not null))
             return null;
@@ -356,6 +428,12 @@ public static class MetadataTransitions
                 break;
             case BeginUploadBatch begin:
                 ValidateBatch(begin.Batch, command.At);
+                break;
+            case PublishStoredRepresentation stored:
+                ValidateBlob(stored.Blob, command.At);
+                if (!Enum.IsDefined(stored.Slot) || stored.SourceBlobId == Guid.Empty ||
+                    (stored.RetireAfter is { } due && (due.Offset != TimeSpan.Zero || due < command.At)))
+                    throw new ArgumentException("Invalid representation switch.", nameof(command));
                 break;
             case PublishUploadTarget publish:
                 ValidateBlob(publish.Blob, command.At);

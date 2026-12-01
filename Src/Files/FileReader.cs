@@ -1,4 +1,5 @@
 using FileManager.Scanning;
+using FileManager.Operations;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using FileManager.Application.DTOs;
@@ -8,8 +9,8 @@ using FileManager.Persistence;
 
 namespace FileManager.Files;
 
-internal sealed class FileReader(IMetadataStore metadata, IObjectStorage storage, FileAccess access,
-    FileLifecycleOptions options, TimeProvider clock, ScanState scans, ILogger<FileReader>? logger = null) : IFileReader
+internal sealed class FileReader(IMetadataStore metadata, FileAccess access,
+    FileLifecycleOptions options, TimeProvider clock, ScanState scans, StorageLocations locations, ILogger<FileReader>? logger = null) : IFileReader
 {
     private readonly ILogger<FileReader> _logger = logger ?? NullLogger<FileReader>.Instance;
 
@@ -63,7 +64,7 @@ internal sealed class FileReader(IMetadataStore metadata, IObjectStorage storage
     }
 
     public async Task<FileRes?> FindByKeyAsync(FileActor actor, string key, CancellationToken cancellationToken = default) =>
-        await FindByBlobAsync(actor, blob => blob.Key == key && blob.Store == storage.Identity, cancellationToken);
+        await FindByBlobAsync(actor, blob => blob.Key == key && locations.Find(blob.Store) is not null, cancellationToken);
 
     public async Task<FileRes?> FindBySha256Async(FileActor actor, string digest, CancellationToken cancellationToken = default) =>
         await FindByBlobAsync(actor, blob => string.Equals(blob.Sha256, digest, StringComparison.OrdinalIgnoreCase),
@@ -73,9 +74,9 @@ internal sealed class FileReader(IMetadataStore metadata, IObjectStorage storage
         string? range = null, string? ifRange = null, CancellationToken cancellationToken = default)
     {
         _logger.LogDebug("Opening file {FileId} representation {Slot}", fileId, slot);
-        var (file, blob, stored, _) = await FindAvailableAsync(actor, fileId, slot, cancellationToken);
+        var (file, blob, stored, _, source) = await FindAvailableAsync(actor, fileId, slot, cancellationToken);
         var part = FileRanges.Parse(range, ifRange, blob.Length);
-        var read = await storage.OpenAsync(blob.Key, part, stored, cancellationToken);
+        var read = await source.OpenAsync(blob.Key, part, stored, cancellationToken);
         return file.ToDownload(blob, read, part, slot);
     }
 
@@ -84,37 +85,37 @@ internal sealed class FileReader(IMetadataStore metadata, IObjectStorage storage
     {
         _logger.LogDebug("Checking availability for a link to file {FileId}", fileId);
         var issuedAt = clock.GetUtcNow();
-        var (_, blob, _, scan) = await FindAvailableAsync(actor, fileId, slot, cancellationToken);
+        var (_, blob, _, scan, source) = await FindAvailableAsync(actor, fileId, slot, cancellationToken);
         if (scan?.Verdict == ScanVerdict.Unscanned)
             throw new FileOperationException(FileError.Unavailable);
-        if (!storage.SupportsPrivateLinks)
+        if (!source.SupportsPrivateLinks)
             throw new FileOperationException(FileError.PrivateLinksUnsupported);
         if (lifetime <= TimeSpan.Zero || lifetime > options.MaximumDownloadLinkLifetime)
             throw new FileOperationException(FileError.InvalidRequest);
 
-        return await storage.SignAsync(blob.Key, ObjectLinkAccess.Read, issuedAt.Add(lifetime),
+        return await source.SignAsync(blob.Key, ObjectLinkAccess.Read, issuedAt.Add(lifetime),
             cancellationToken: cancellationToken, versionId: blob.VersionId);
     }
 
-    private async Task<(FileSnapshot File, BlobVersion Blob, StoredObject Stored, BlobScan? Scan)> FindAvailableAsync(
+    private async Task<(FileSnapshot File, BlobVersion Blob, StoredObject Stored, BlobScan? Scan, IObjectStorage Source)> FindAvailableAsync(
         FileActor actor, Guid id, RepresentationSlot slot, CancellationToken ct)
     {
         var file = await FindVisibleAsync(actor, id, ct) ?? throw new FileOperationException(FileError.NotFound);
         var blob = file.GetRepresentation(slot);
 
-        if (file.State != FileLifecycle.Available || blob is null || blob.Store != storage.Identity)
+        if (file.State != FileLifecycle.Available || blob is null || locations.Find(blob.Store) is not { } source)
             throw new FileOperationException(FileError.Unavailable);
 
         var scan = await scans.ResolveAsync(blob, ct);
         if (!FileSnapshotExtensions.CanExpose(scan))
             throw new FileOperationException(FileError.Unavailable);
 
-        var stored = await storage.StatAsync(blob.Key, ct, blob.VersionId);
+        var stored = await source.StatAsync(blob.Key, ct, blob.VersionId);
         if (stored is null || stored.Length != blob.Length ||
             (blob.ETag is { } etag && !string.Equals(etag, stored.ETag, StringComparison.Ordinal)))
             throw new FileOperationException(FileError.Unavailable);
 
-        return (file, blob, stored, scan);
+        return (file, blob, stored, scan, source);
     }
 
     private async Task<FileRes> MapAsync(FileSnapshot file, CancellationToken ct)

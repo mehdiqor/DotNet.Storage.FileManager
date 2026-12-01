@@ -14,5 +14,7 @@
     <ProjectReference Include="../Adapters/FileManager.Persistence.PostgreSql/FileManager.Persistence.PostgreSql.csproj" />
     <ProjectReference Include="../Adapters/FileManager.Persistence.Sqlite/FileManager.Persistence.Sqlite.csproj" />
     <ProjectReference Include="../Adapters/FileManager.Persistence.MongoDb/FileManager.Persistence.MongoDb.csproj" />
+    <ProjectReference Include="../Adapters/FileManager.Storage.MinIo/FileManager.Storage.MinIo.csproj" />
+    <ProjectReference Include="../Adapters/FileManager.Storage.SeaweedFs/FileManager.Storage.SeaweedFs.csproj" />
   </ItemGroup>
 </Project>

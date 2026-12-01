@@ -10,11 +10,13 @@ public enum MetadataWorkKind { Cleanup, Verify, Scan, Optimize }
 
 /// <summary>A durable claim for one scoped upload intent.</summary>
 public sealed record UploadSession(
-    string OwnerScope, string IdempotencyKey, string Purpose, string Name, DateTimeOffset ExpiresAt);
+    string OwnerScope, string IdempotencyKey, string Purpose, string Name, DateTimeOffset ExpiresAt,
+    string? Title = null, bool IsContentAnchor = false);
 
 /// <summary>A verified, immutable representation of a file.</summary>
 public sealed record BlobVersion(
-    Guid Id, string Store, string Key, string Sha256, long Length, string ContentType, DateTimeOffset VerifiedAt);
+    Guid Id, string Store, string Key, string Sha256, long Length, string ContentType, DateTimeOffset VerifiedAt,
+    Guid? ContentAnchorId = null, string? ETag = null, string? VersionId = null);
 
 /// <summary>An opaque host record and slot within the file's owner scope.</summary>
 public sealed record HostReference(string Kind, string RecordId, string Slot);
@@ -38,4 +40,19 @@ public sealed record FileSnapshot(
     Guid? ActiveBlobId,
     ImmutableArray<BlobVersion> Versions,
     ImmutableArray<HostReference> References,
-    ImmutableArray<MetadataWork> Work);
+    ImmutableArray<MetadataWork> Work)
+{
+    public Guid? ThumbnailBlobId { get; init; }
+    public ImmutableArray<UploadBatch> Uploads { get; init; } = [];
+}
+
+/// <summary>Independently verified upload targets.</summary>
+public enum RepresentationSlot { Main, Thumbnail }
+
+public sealed record UploadTargetState(
+    Guid Id, RepresentationSlot Slot, string MediaType, long? DeclaredLength,
+    string? DeclaredDigest, Guid? PublishedBlobId = null, string? ObjectVersion = null);
+
+public sealed record UploadBatch(
+    Guid Id, string Fingerprint, DateTimeOffset ExpiresAt, bool Direct,
+    ImmutableArray<UploadTargetState> Targets);

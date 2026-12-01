@@ -78,7 +78,7 @@ Work through the numbered plans in dependency order. Each document includes impl
 2. [Design provider contracts and host DI](Action_Plans/02-persistenceContracts-implemented.md)
 3. [Implement SQL Server, MySQL, PostgreSQL and SQLite](Action_Plans/03-relationalProviders-implemented.md)
 4. [Implement MongoDB and prove provider extensibility](Action_Plans/04-mongoProvider-implemented.md)
-5. [Implement object storage and both upload paths](Action_Plans/05-storageUploads-notStarted.md)
+5. [Implement object storage and both upload paths](Action_Plans/05-storageUploads-implemented.md)
 6. [Implement reads, access, attachments and deletion](Action_Plans/06-accessAndReferences-notStarted.md)
 7. [Expose optional transport-neutral lifecycle events](Action_Plans/07-eventDelivery-notStarted.md)
 8. [Implement scanning and outage recovery](Action_Plans/08-scanningAndRecovery-notStarted.md)

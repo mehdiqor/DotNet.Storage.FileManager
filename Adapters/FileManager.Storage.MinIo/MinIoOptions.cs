@@ -36,4 +36,5 @@ public sealed class MinIoOptions
     /// Optional region for the bucket.
     /// </summary>
     public string? Region { get; init; }
+    public string? StoreIdentity { get; init; }
 }

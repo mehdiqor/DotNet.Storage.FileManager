@@ -11,7 +11,10 @@ public abstract record MetadataCommand(Guid FileId, Guid OperationId, long Expec
 }
 
 public sealed record ClaimUpload(Guid FileId, Guid OperationId, DateTimeOffset At, UploadSession Session)
-    : MetadataCommand(FileId, OperationId, 0, At);
+    : MetadataCommand(FileId, OperationId, 0, At)
+{
+    public UploadBatch? Batch { get; init; }
+}
 
 public sealed record AttachVerifiedBlob(
     Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At, BlobVersion Blob)
@@ -42,4 +45,17 @@ public sealed record ClaimWork(
 public sealed record ReleaseWork(
     Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At,
     Guid WorkId, Guid LeaseId, bool Completed)
+    : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record BeginUploadBatch(
+    Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At, UploadBatch Batch)
+    : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record PublishUploadTarget(
+    Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At,
+    Guid BatchId, Guid TargetId, BlobVersion Blob, string? ObjectVersion)
+    : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record EditFileMetadata(
+    Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At, string Name, string? Title)
     : MetadataCommand(FileId, OperationId, ExpectedRevision, At);

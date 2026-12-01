@@ -26,3 +26,7 @@ Object storage ports and adapters, upload sessions, validators, format catalog, 
 ## Dependencies and risks
 
 Depends on 02 and a working database adapter. Run the finished behavior against 03 and 04.
+
+## Deviations
+
+MinIO and the SeaweedFS S3 gateway share the S3 protocol implementation. The filer implements server-side streaming and rejects private signing. The test matrix covers MinIO and SeaweedFS on real local services with SQLite and MongoDB. AWS S3 is exercised through the same protocol adapter but has no AWS account fixture. See [the storage and upload guide](../storage-uploads.md).

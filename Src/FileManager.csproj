@@ -3,6 +3,7 @@
     <Description>Provider-neutral FileManager SDK contracts.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="FluentValidation" Version="12.1.1" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.14" />
   </ItemGroup>
 </Project>

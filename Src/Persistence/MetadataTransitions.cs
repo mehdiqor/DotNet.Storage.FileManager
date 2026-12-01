@@ -44,7 +44,10 @@ public static class MetadataTransitions
                 return (new(MetadataOutcome.Conflict, current.Id, current.Revision), null);
 
             var created = new FileSnapshot(claim.FileId, 1, claim.At, FileLifecycle.Pending,
-                claim.Session, null, [], [], []);
+                claim.Session, null, [], [], [])
+            {
+                Uploads = claim.Batch is { } batch ? [batch] : []
+            };
             return (new(MetadataOutcome.Applied, created.Id, created.Revision), created);
         }
 
@@ -60,6 +63,14 @@ public static class MetadataTransitions
                 attach.At < current.Upload.ExpiresAt => SetBlob(current, attach.Blob),
             SwitchRepresentation replace when current.State == FileLifecycle.Available =>
                 SetBlob(current, replace.Blob),
+            BeginUploadBatch begin when current.State == FileLifecycle.Available && !current.Upload.IsContentAnchor &&
+                current.Uploads.All(batch => batch.Id != begin.Batch.Id &&
+                    (batch.ExpiresAt <= begin.At || batch.Targets.All(target => target.PublishedBlobId is not null))) =>
+                current with { Uploads = current.Uploads.Add(begin.Batch) },
+            PublishUploadTarget publish => Publish(current, publish),
+            EditFileMetadata edit when current.State is FileLifecycle.Pending or FileLifecycle.Available &&
+                !current.Upload.IsContentAnchor =>
+                current with { Upload = current.Upload with { Name = edit.Name, Title = edit.Title } },
             AddReference add when current.State == FileLifecycle.Available =>
                 current.References.Contains(add.Reference) ? current :
                 current with { References = current.References.Add(add.Reference) },
@@ -80,6 +91,40 @@ public static class MetadataTransitions
 
     private static string KeyForPair(string first, string second) =>
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new[] { first, second })));
+
+    /// <summary>Returns the newly introduced immutable blob, when a command carries one.</summary>
+    public static BlobVersion? NewBlob(MetadataCommand command) => command switch
+    {
+        AttachVerifiedBlob attach => attach.Blob,
+        SwitchRepresentation replace => replace.Blob,
+        PublishUploadTarget publish => publish.Blob,
+        _ => null
+    };
+
+    private static FileSnapshot? Publish(FileSnapshot file, PublishUploadTarget command)
+    {
+        if (file.State is not (FileLifecycle.Pending or FileLifecycle.Available) ||
+            file.Versions.Any(blob => blob.Id == command.Blob.Id))
+            return null;
+
+        var batch = file.Uploads.FirstOrDefault(value => value.Id == command.BatchId);
+        var target = batch?.Targets.FirstOrDefault(value => value.Id == command.TargetId);
+        if (batch is null || batch.ExpiresAt <= command.At || target is null ||
+            target.PublishedBlobId is not null || target.MediaType != command.Blob.ContentType ||
+            (target.DeclaredLength is { } length && length != command.Blob.Length) ||
+            (target.DeclaredDigest is { } digest && !digest.Equals(command.Blob.Sha256, StringComparison.OrdinalIgnoreCase)))
+            return null;
+
+        var updated = target with { PublishedBlobId = command.Blob.Id, ObjectVersion = command.ObjectVersion };
+        return file with
+        {
+            Uploads = file.Uploads.Replace(batch, batch with { Targets = batch.Targets.Replace(target, updated) }),
+            Versions = file.Versions.Add(command.Blob),
+            ActiveBlobId = target.Slot == RepresentationSlot.Main ? command.Blob.Id : file.ActiveBlobId,
+            ThumbnailBlobId = target.Slot == RepresentationSlot.Thumbnail ? command.Blob.Id : file.ThumbnailBlobId,
+            State = target.Slot == RepresentationSlot.Main ? FileLifecycle.Available : file.State
+        };
+    }
 
     private static FileSnapshot? SetBlob(FileSnapshot file, BlobVersion blob)
     {
@@ -146,7 +191,7 @@ public static class MetadataTransitions
             return file with { Work = file.Work.Replace(work, work with { LeaseId = null, LeaseUntil = null }) };
 
         if (work.Kind == MetadataWorkKind.Cleanup)
-            return file with { State = FileLifecycle.Deleted, ActiveBlobId = null, Work = [] };
+            return file with { State = FileLifecycle.Deleted, ActiveBlobId = null, ThumbnailBlobId = null, Work = [] };
 
         return file with { Work = file.Work.Remove(work) };
     }
@@ -174,6 +219,22 @@ public static class MetadataTransitions
                 ArgumentException.ThrowIfNullOrWhiteSpace(claim.Session.Purpose);
                 if (claim.Session.ExpiresAt.Offset != TimeSpan.Zero || claim.Session.ExpiresAt <= claim.At)
                     throw new ArgumentException("The upload expiry must be after the claim in UTC.", nameof(command));
+                if (claim.Batch is { } batch)
+                {
+                    ValidateBatch(batch, command.At);
+                    if (batch.ExpiresAt != claim.Session.ExpiresAt ||
+                        batch.Targets.All(target => target.Slot != RepresentationSlot.Main))
+                        throw new ArgumentException("A new file requires a main target and consistent expiry.", nameof(command));
+                }
+                break;
+            case BeginUploadBatch begin:
+                ValidateBatch(begin.Batch, command.At);
+                break;
+            case PublishUploadTarget publish:
+                ValidateBlob(publish.Blob, command.At);
+                break;
+            case EditFileMetadata edit:
+                ArgumentException.ThrowIfNullOrWhiteSpace(edit.Name);
                 break;
             case AttachVerifiedBlob attach:
                 ValidateBlob(attach.Blob, command.At);
@@ -194,6 +255,17 @@ public static class MetadataTransitions
             case ReleaseWork release when release.WorkId == Guid.Empty || release.LeaseId == Guid.Empty:
                 throw new ArgumentException("Work identity or lease is invalid.", nameof(command));
         }
+    }
+
+    private static void ValidateBatch(UploadBatch batch, DateTimeOffset at)
+    {
+        if (batch.Id == Guid.Empty || batch.ExpiresAt.Offset != TimeSpan.Zero || batch.ExpiresAt <= at ||
+            batch.Targets.Length is < 1 or > 2 || batch.Targets.Select(target => target.Slot).Distinct().Count() != batch.Targets.Length ||
+            batch.Targets.Select(target => target.Id).Distinct().Count() != batch.Targets.Length ||
+            batch.Targets.Any(target => target.Id == Guid.Empty || !Enum.IsDefined(target.Slot) ||
+                string.IsNullOrWhiteSpace(target.MediaType) || target.DeclaredLength <= 0 ||
+                target.PublishedBlobId is not null || target.ObjectVersion is not null))
+            throw new ArgumentException("Invalid upload targets or expiry.", nameof(batch));
     }
 
     private static void ValidateReference(HostReference reference)

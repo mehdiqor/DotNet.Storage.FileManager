@@ -9,7 +9,7 @@ public sealed class PackageBoundaryTests
     {
         var references = typeof(FileManagerRegistration).Assembly.GetReferencedAssemblies();
         Assert.All(references, reference => Assert.True(
-            reference.Name is "Microsoft.Extensions.DependencyInjection.Abstractions" ||
+            reference.Name is "Microsoft.Extensions.DependencyInjection.Abstractions" or "FluentValidation" ||
             (reference.Name?.StartsWith("System.", StringComparison.Ordinal) ?? false),
             reference.FullName));
     }

@@ -181,13 +181,8 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
             }
         }
 
-        var blob = command switch
-        {
-            AttachVerifiedBlob attach => attach.Blob,
-            SwitchRepresentation replace => replace.Blob,
-            _ => null
-        };
-        if (blob is not null)
+        var blob = MetadataTransitions.NewBlob(command);
+        if (blob is { ContentAnchorId: null })
         {
             await ExecuteAsync(connection, transaction, cancellationToken, $"""
                 INSERT INTO {_blobs} (location, file_id, blob_id, digest)

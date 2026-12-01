@@ -16,7 +16,17 @@ internal sealed class MongoMetadataMigrator(MongoCatalog catalog) : IMongoMetada
         var files = Builders<FileDocument>.IndexKeys;
         var children = Builders<ChildDocument>.IndexKeys;
         await IndexAsync(catalog.Files, files.Ascending(file => file.UploadKey), "upload_key", true, cancellationToken);
-        await IndexAsync(catalog.Versions, children.Ascending(row => row.Location), "object_location", true, cancellationToken);
+        await catalog.Versions.Indexes.CreateOneAsync(new CreateIndexModel<ChildDocument>(
+            children.Ascending(row => row.Location), new CreateIndexOptions<ChildDocument>
+            {
+                Name = "object_location_physical",
+                Unique = true,
+                Collation = Collation.Simple,
+                PartialFilterExpression = new BsonDocument("Location", new BsonDocument("$type", "string"))
+            }), cancellationToken: cancellationToken);
+        using var indexes = await catalog.Versions.Indexes.ListAsync(cancellationToken);
+        if ((await indexes.ToListAsync(cancellationToken)).Any(index => index["name"] == "object_location"))
+            await catalog.Versions.Indexes.DropOneAsync("object_location", cancellationToken);
         await IndexAsync(catalog.Versions, children.Ascending(row => row.FileId).Ascending(row => row.Sequence),
             "version_history", false, cancellationToken);
         await IndexAsync(catalog.References, children.Ascending(row => row.FileId).Ascending(row => row.Sequence),

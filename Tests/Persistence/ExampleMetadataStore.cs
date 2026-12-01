@@ -41,13 +41,8 @@ internal sealed class ExampleMetadataStore(ExampleMetadataDatabase database) : I
             if (next is null)
                 return result;
 
-            var blob = command switch
-            {
-                AttachVerifiedBlob attach => attach.Blob,
-                SwitchRepresentation replace => replace.Blob,
-                _ => null
-            };
-            if (blob is not null && !database.Locations.Add(MetadataTransitions.BlobLocationKey(blob)))
+            var blob = MetadataTransitions.NewBlob(command);
+            if (blob is { ContentAnchorId: null } && !database.Locations.Add(MetadataTransitions.BlobLocationKey(blob)))
                 return new(MetadataOutcome.Conflict, command.FileId);
 
             if (command is ClaimUpload claim)

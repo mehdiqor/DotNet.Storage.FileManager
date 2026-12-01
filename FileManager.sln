@@ -31,6 +31,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Persistence.Sql
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Persistence.Sqlite", "Adapters\FileManager.Persistence.Sqlite\FileManager.Persistence.Sqlite.csproj", "{ECF7F1CB-E90D-4276-8569-4A388D724D7B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Persistence.MongoDb", "Adapters\FileManager.Persistence.MongoDb\FileManager.Persistence.MongoDb.csproj", "{94FC59BF-ABB1-46A5-8726-36226F7D8E6D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Src", "Src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -185,6 +189,18 @@ Global
 		{ECF7F1CB-E90D-4276-8569-4A388D724D7B}.Release|x64.Build.0 = Release|Any CPU
 		{ECF7F1CB-E90D-4276-8569-4A388D724D7B}.Release|x86.ActiveCfg = Release|Any CPU
 		{ECF7F1CB-E90D-4276-8569-4A388D724D7B}.Release|x86.Build.0 = Release|Any CPU
+		{94FC59BF-ABB1-46A5-8726-36226F7D8E6D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{94FC59BF-ABB1-46A5-8726-36226F7D8E6D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{94FC59BF-ABB1-46A5-8726-36226F7D8E6D}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{94FC59BF-ABB1-46A5-8726-36226F7D8E6D}.Debug|x64.Build.0 = Debug|Any CPU
+		{94FC59BF-ABB1-46A5-8726-36226F7D8E6D}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{94FC59BF-ABB1-46A5-8726-36226F7D8E6D}.Debug|x86.Build.0 = Debug|Any CPU
+		{94FC59BF-ABB1-46A5-8726-36226F7D8E6D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{94FC59BF-ABB1-46A5-8726-36226F7D8E6D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{94FC59BF-ABB1-46A5-8726-36226F7D8E6D}.Release|x64.ActiveCfg = Release|Any CPU
+		{94FC59BF-ABB1-46A5-8726-36226F7D8E6D}.Release|x64.Build.0 = Release|Any CPU
+		{94FC59BF-ABB1-46A5-8726-36226F7D8E6D}.Release|x86.ActiveCfg = Release|Any CPU
+		{94FC59BF-ABB1-46A5-8726-36226F7D8E6D}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -200,5 +216,6 @@ Global
 		{C64BFEA1-2C7D-48F4-A363-3422F3446149} = {09DF2EE5-5FE7-3EC7-59CB-CAD7E0928979}
 		{3AF0143B-64D8-4CDA-B191-34D5DFB9A43B} = {09DF2EE5-5FE7-3EC7-59CB-CAD7E0928979}
 		{ECF7F1CB-E90D-4276-8569-4A388D724D7B} = {09DF2EE5-5FE7-3EC7-59CB-CAD7E0928979}
+		{94FC59BF-ABB1-46A5-8726-36226F7D8E6D} = {09DF2EE5-5FE7-3EC7-59CB-CAD7E0928979}
 	EndGlobalSection
 EndGlobal

@@ -26,3 +26,7 @@ MongoDB adapter package, collection schemas, indexes, session extensions and pro
 ## Dependencies and risks
 
 Depends on 02 and can proceed alongside 03. [MongoDB driver transactions](https://www.mongodb.com/docs/drivers/csharp/current/crud/transactions/)
+
+## Deviations
+
+This is the first MongoDB catalog format, so there is no previous document format to backfill. The populated-catalog fixture rebuilds an index and repeats explicit migration. See [the MongoDB guide](../mongodb-provider.md) and [the third-party checklist](../custom-metadata-provider.md).

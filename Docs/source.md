@@ -77,7 +77,7 @@ Work through the numbered plans in dependency order. Each document includes impl
 1. [Define and package the public .NET 10 API](Action_Plans/01-publicPackage-implemented.md)
 2. [Design provider contracts and host DI](Action_Plans/02-persistenceContracts-implemented.md)
 3. [Implement SQL Server, MySQL, PostgreSQL and SQLite](Action_Plans/03-relationalProviders-implemented.md)
-4. [Implement MongoDB and prove provider extensibility](Action_Plans/04-mongoProvider-notStarted.md)
+4. [Implement MongoDB and prove provider extensibility](Action_Plans/04-mongoProvider-implemented.md)
 5. [Implement object storage and both upload paths](Action_Plans/05-storageUploads-notStarted.md)
 6. [Implement reads, access, attachments and deletion](Action_Plans/06-accessAndReferences-notStarted.md)
 7. [Expose optional transport-neutral lifecycle events](Action_Plans/07-eventDelivery-notStarted.md)

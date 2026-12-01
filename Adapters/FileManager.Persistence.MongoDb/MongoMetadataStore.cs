@@ -1,0 +1,204 @@
+using System.Security.Cryptography;
+using System.Text;
+using MongoDB.Driver;
+using static FileManager.Persistence.MongoDb.MongoCatalog;
+
+namespace FileManager.Persistence.MongoDb;
+
+internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHandle? transaction = null) : IMongoMetadataStore
+{
+    public MetadataCapabilities Capabilities => MetadataCapabilities.HostTransactions |
+        (catalog.CaptureEvents ? MetadataCapabilities.EventCapture : MetadataCapabilities.None);
+
+    public async Task<IMetadataStore> EnlistAsync(IClientSessionHandle session, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (transaction is not null || !session.IsInTransaction || !ReferenceEquals(session.Client, catalog.Client))
+            throw new ArgumentException("Use an active transaction from the exact MongoDB client registered for FileManager.", nameof(session));
+
+        await catalog.EnsureTransactionSupportAsync(cancellationToken);
+        return new MongoMetadataStore(catalog, session);
+    }
+
+    public async Task<FileSnapshot?> FindAsync(Guid fileId, CancellationToken cancellationToken = default) =>
+        await InTransactionAsync(async (session, ct) =>
+        {
+            var row = await catalog.Files.Find(session, file => file.Id == Key(fileId)).FirstOrDefaultAsync(ct);
+            return row is null ? null : await HydrateAsync(session, row, ct);
+        }, cancellationToken);
+
+    public async Task<FileSnapshot?> FindUploadAsync(
+        string ownerScope, string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        var key = MetadataTransitions.UploadKey(ownerScope, idempotencyKey);
+        return await InTransactionAsync(async (session, ct) =>
+        {
+            var row = await catalog.Files.Find(session, file => file.UploadKey == key).FirstOrDefaultAsync(ct);
+            return row is null ? null : await HydrateAsync(session, row, ct);
+        }, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<FileSnapshot>> ListAsync(
+        Guid? after, int limit, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 1000);
+
+        return await InTransactionAsync(async (session, ct) =>
+        {
+            var filter = after is { } cursor
+                ? Builders<FileDocument>.Filter.Gt(file => file.Id, Key(cursor))
+                : Builders<FileDocument>.Filter.Empty;
+            var files = await catalog.Files.Find(session, filter, new FindOptions { Collation = Collation.Simple })
+                .SortBy(file => file.Id).Limit(limit).ToListAsync(ct);
+            var results = new List<FileSnapshot>(files.Count);
+
+            foreach (var file in files)
+                results.Add(await HydrateAsync(session, file, ct));
+
+            return results;
+        }, cancellationToken);
+    }
+
+    public async Task<MetadataResult> ApplyAsync(MetadataCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var fingerprint = MetadataTransitions.Fingerprint(command);
+
+        try
+        {
+            return await InTransactionAsync((session, ct) => ApplyCoreAsync(session, command, fingerprint, ct),
+                cancellationToken);
+        }
+        catch (MongoWriteException exception) when (transaction is null &&
+                                                   exception.WriteError.Category == ServerErrorCategory.DuplicateKey)
+        {
+            return await InTransactionAsync((session, ct) => ReplayAsync(session, command, fingerprint, ct),
+                cancellationToken) ?? new(MetadataOutcome.Conflict, command.FileId);
+        }
+    }
+
+    private async Task<T> InTransactionAsync<T>(
+        Func<IClientSessionHandle, CancellationToken, Task<T>> action, CancellationToken ct)
+    {
+        if (transaction is { } host)
+        {
+            if (!host.IsInTransaction)
+                throw new InvalidOperationException("The host MongoDB transaction has ended.");
+
+            return await action(host, ct);
+        }
+
+        await catalog.EnsureTransactionSupportAsync(ct);
+        using var session = await catalog.Client.StartSessionAsync(cancellationToken: ct);
+        return await session.WithTransactionAsync(action, Transaction, ct);
+    }
+
+    private async Task<MetadataResult> ApplyCoreAsync(IClientSessionHandle session, MetadataCommand command,
+        string fingerprint, CancellationToken ct)
+    {
+        var replay = await ReplayAsync(session, command, fingerprint, ct);
+        if (replay is not null)
+            return replay;
+
+        var id = Key(command.FileId);
+        var row = await catalog.Files.Find(session, file => file.Id == id).FirstOrDefaultAsync(ct);
+        var current = row is null ? null : await HydrateAsync(session, row, ct);
+        var (result, next) = MetadataTransitions.Apply(current, command);
+        if (next is null)
+            return result;
+
+        var snapshot = next with { Versions = [], References = [], Work = [] };
+        var updated = new FileDocument(id, MetadataTransitions.UploadKey(next.Upload.OwnerScope,
+            next.Upload.IdempotencyKey), next.Revision, Write(snapshot));
+
+        if (row is null)
+        {
+            await catalog.Files.InsertOneAsync(session, updated, cancellationToken: ct);
+        }
+        else
+        {
+            var change = await catalog.Files.ReplaceOneAsync(session,
+                file => file.Id == id && file.Revision == row.Revision, updated, cancellationToken: ct);
+            if (change.MatchedCount == 0)
+                return new(MetadataOutcome.Conflict, command.FileId);
+        }
+
+        await StoreChangesAsync(session, current, next, ct);
+        if (catalog.CaptureEvents && command.Event is { } message)
+        {
+            await catalog.Events.InsertOneAsync(session,
+                new(Key(message.Id), id, next.Revision, Write(message)), cancellationToken: ct);
+        }
+
+        await catalog.Operations.InsertOneAsync(session,
+            new(Key(command.OperationId), fingerprint, id, next.Revision), cancellationToken: ct);
+        return result;
+    }
+
+    private async Task StoreChangesAsync(
+        IClientSessionHandle session, FileSnapshot? current, FileSnapshot next, CancellationToken ct)
+    {
+        var id = Key(next.Id);
+        foreach (var blob in next.Versions.Except(current?.Versions ?? []))
+        {
+            await catalog.Versions.InsertOneAsync(session,
+                new($"{id}:{Key(blob.Id)}", id, next.Revision, Write(blob), MetadataTransitions.BlobLocationKey(blob)),
+                cancellationToken: ct);
+        }
+
+        await ReconcileAsync(catalog.References, session, current?.References ?? [], next.References,
+            reference => new($"{id}:{Hash(Write(reference))}", id, next.Revision, Write(reference)), ct);
+        await ReconcileAsync(catalog.Work, session, current?.Work ?? [], next.Work,
+            work => new($"{id}:{Key(work.Id)}", id, next.Revision, Write(work), Due: work.NotBefore.UtcTicks), ct);
+    }
+
+    private static async Task ReconcileAsync<T>(IMongoCollection<ChildDocument> collection, IClientSessionHandle session,
+        IEnumerable<T> before, IEnumerable<T> after, Func<T, ChildDocument> project, CancellationToken ct)
+    {
+        var changes = before.Except(after).Select(project).ToDictionary(document => document.Id);
+        foreach (var item in after.Except(before).Select(project))
+        {
+            changes.Remove(item.Id);
+            await collection.ReplaceOneAsync(session, row => row.Id == item.Id, item,
+                new ReplaceOptions { IsUpsert = true }, ct);
+        }
+
+        if (changes.Count > 0)
+            await collection.DeleteManyAsync(session, Builders<ChildDocument>.Filter.In(row => row.Id, changes.Keys), cancellationToken: ct);
+    }
+
+    private async Task<FileSnapshot> HydrateAsync(IClientSessionHandle session, FileDocument file, CancellationToken ct)
+    {
+        var versions = await ChildrenAsync(catalog.Versions, session, file.Id, ct);
+        var references = await ChildrenAsync(catalog.References, session, file.Id, ct);
+        var work = await ChildrenAsync(catalog.Work, session, file.Id, ct);
+        return Read<FileSnapshot>(file.Payload) with
+        {
+            Versions = [.. versions.Select(row => Read<BlobVersion>(row.Payload))],
+            References = [.. references.Select(row => Read<HostReference>(row.Payload))],
+            Work = [.. work.Select(row => Read<MetadataWork>(row.Payload))]
+        };
+    }
+
+    private static async Task<List<ChildDocument>> ChildrenAsync(IMongoCollection<ChildDocument> collection,
+        IClientSessionHandle session, string file, CancellationToken ct) =>
+        await collection.Find(session, row => row.FileId == file)
+            .SortBy(row => row.Sequence).ThenBy(row => row.Id).ToListAsync(ct);
+
+    private async Task<MetadataResult?> ReplayAsync(IClientSessionHandle session, MetadataCommand command,
+        string fingerprint, CancellationToken ct)
+    {
+        var existing = await catalog.Operations.Find(session, row => row.Id == Key(command.OperationId))
+            .FirstOrDefaultAsync(ct);
+        if (existing is null)
+            return null;
+
+        return existing.Fingerprint == fingerprint
+            ? new(MetadataOutcome.Replayed, Guid.ParseExact(existing.FileId, "N"), existing.Revision)
+            : new(MetadataOutcome.Conflict, command.FileId);
+    }
+
+    private static string Hash(string value) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+}

@@ -6,6 +6,7 @@ A .NET 10 SDK for file metadata and object storage. The package family separates
 - `FileManager.Storage.S3`, `FileManager.Storage.MinIo` and `FileManager.Storage.SeaweedFs` provide object storage.
 - `FileManager.Processing.ClamAv` provides optional scanner connectivity.
 - `FileManager.Persistence.SqlServer`, `FileManager.Persistence.MySql`, `FileManager.Persistence.PostgreSql` and `FileManager.Persistence.Sqlite` provide relational metadata. See [the adapter guide](Docs/relational-providers.md).
+- `FileManager.Persistence.MongoDb` provides document metadata. See [the MongoDB guide](Docs/mongodb-provider.md).
 
 See [the API baseline](Docs/public-api.md) for the compatibility and packaging details and [the specification](Docs/source.md) for the release behavior.
 

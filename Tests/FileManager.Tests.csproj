@@ -13,5 +13,6 @@
     <ProjectReference Include="../Adapters/FileManager.Persistence.MySql/FileManager.Persistence.MySql.csproj" />
     <ProjectReference Include="../Adapters/FileManager.Persistence.PostgreSql/FileManager.Persistence.PostgreSql.csproj" />
     <ProjectReference Include="../Adapters/FileManager.Persistence.Sqlite/FileManager.Persistence.Sqlite.csproj" />
+    <ProjectReference Include="../Adapters/FileManager.Persistence.MongoDb/FileManager.Persistence.MongoDb.csproj" />
   </ItemGroup>
 </Project>

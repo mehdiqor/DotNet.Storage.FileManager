@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Compatibility runtime and EF metadata for the original FileManager API.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Src/FileManager.csproj" />
+    <ProjectReference Include="../FileManager.Storage.S3/FileManager.Storage.S3.csproj" />
+    <ProjectReference Include="../FileManager.Storage.MinIo/FileManager.Storage.MinIo.csproj" />
+    <ProjectReference Include="../FileManager.Storage.SeaweedFs/FileManager.Storage.SeaweedFs.csproj" />
+    <ProjectReference Include="../FileManager.Processing.ClamAv/FileManager.Processing.ClamAv.csproj" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="9.0.10" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.10" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.4" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
+    <PackageReference Include="MySqlConnector" Version="2.6.2" />
+    <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
+  </ItemGroup>
+</Project>

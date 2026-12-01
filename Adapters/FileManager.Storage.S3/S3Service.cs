@@ -9,7 +9,6 @@ using FileManager.Common.Utilities;
 using FileManager.Domain.Enums;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Wangkanai.Extensions;
 
 namespace FileManager.Infrastructure.Services;
 
@@ -334,7 +333,7 @@ public class S3Service : IObjectStorage
                 };
 
                 var response = await _s3Client.DeleteObjectsAsync(deleteRequest, cancellationToken);
-                if (response.DeleteErrors.IsEmpty()) continue;
+                if (response.DeleteErrors is not { Count: > 0 }) continue;
 
                 _logger.LogWarning(
                     "Batch remove completed with {ErrorCount} errors in current batch",

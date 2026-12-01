@@ -26,3 +26,7 @@ The solution, Src/FileManager.csproj, Tests/FileManager.Tests.csproj, Dockerfile
 ## Dependencies and risks
 
 First plan. Package IDs and method names in the specification are proposals until the public API review.
+
+## Deviations
+
+The existing runtime is packaged as FileManager.Legacy to preserve its configuration, schema and API. The new facade delegates to that runtime until its replacement workflows ship. The host sample provides the HTTP boundary and an optional reusable HTTP adapter is deferred to plan 06, which owns range handling. The package and API baseline is recorded in [public-api.md](../public-api.md).

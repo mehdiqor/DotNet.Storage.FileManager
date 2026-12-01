@@ -26,7 +26,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddFileManager(this IServiceCollection services, IConfiguration configuration)
     {
-        // Register shared services (options, validators, application services)
+        services.AddLogging();
+        services.AddScoped<IFileManager, LegacyFileManager>();
         AddSharedServices(services, configuration);
 
         // Get the selected provider from configuration
@@ -212,6 +213,7 @@ public static class DependencyInjection
                     break;
 
                 case DatabaseProvider.SqLite:
+                    SQLitePCL.Batteries_V2.Init();
                     options.UseSqlite(connectionString, sqliteOptions => { sqliteOptions.CommandTimeout(databaseOptions.CommandTimeoutSeconds); });
                     break;
 

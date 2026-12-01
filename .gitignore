@@ -17,3 +17,7 @@ Src/obj/
 CLAUDE.md
 */CLAUDE.md
 file-manager-SDK-implementation-plan.md
+/Adapters/**/bin/
+/Adapters/**/obj/
+/Samples/**/bin/
+/Samples/**/obj/

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>MinIo integration for FileManager.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Src/FileManager.csproj" />
+    <PackageReference Include="Minio" Version="7.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.14" />
+  </ItemGroup>
+</Project>

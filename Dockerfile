@@ -1,37 +1,19 @@
-# Build stage
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
+COPY Directory.Build.props README.md ./
+COPY Src/FileManager.csproj Src/
+COPY Adapters/FileManager.Storage.S3/FileManager.Storage.S3.csproj Adapters/FileManager.Storage.S3/
+COPY Samples/FileManager.Sample/FileManager.Sample.csproj Samples/FileManager.Sample/
+ARG NUGET_SOURCE=https://api.nuget.org/v3/index.json
+RUN dotnet restore Samples/FileManager.Sample/FileManager.Sample.csproj --source "$NUGET_SOURCE"
+COPY Src/ Src/
+COPY Adapters/FileManager.Storage.S3/ Adapters/FileManager.Storage.S3/
+COPY Samples/FileManager.Sample/ Samples/FileManager.Sample/
+RUN dotnet publish Samples/FileManager.Sample/FileManager.Sample.csproj --no-restore -c Release -o /app
 
-# Copy project file and restore dependencies
-COPY *.csproj ./
-RUN dotnet restore
-
-# Copy everything else and build
-COPY . .
-RUN dotnet publish -c Release -o /app/publish
-
-# Runtime stage
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
-
-# Create non-root user for security
-RUN adduser --disabled-password --gecos '' appuser
-
-# Copy published application
-COPY --from=build /app/publish .
-
-# Set ownership
-RUN chown -R appuser:appuser /app
-
-# Switch to non-root user
-USER appuser
-
-# Expose port
-EXPOSE 5000
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:5000/health || exit 1
-
-# Start the application
-ENTRYPOINT ["dotnet", "SeaweedWebhook.Api.dll"]
+COPY --from=build /app .
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "FileManager.Sample.dll"]

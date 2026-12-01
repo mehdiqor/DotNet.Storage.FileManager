@@ -74,7 +74,7 @@ The proposed durable mode stores an outgoing record with the file change and del
 
 Work through the numbered plans in dependency order. Each document includes implementation steps and observable acceptance criteria. Database adapters 03 and 04 can be developed independently once plan 02 is stable.
 
-1. [Define and package the public .NET 10 API](Action_Plans/01-publicPackage-notStarted.md)
+1. [Define and package the public .NET 10 API](Action_Plans/01-publicPackage-implemented.md)
 2. [Design provider contracts and host DI](Action_Plans/02-persistenceContracts-notStarted.md)
 3. [Implement SQL Server, MySQL, PostgreSQL and SQLite](Action_Plans/03-relationalProviders-notStarted.md)
 4. [Implement MongoDB and prove provider extensibility](Action_Plans/04-mongoProvider-notStarted.md)

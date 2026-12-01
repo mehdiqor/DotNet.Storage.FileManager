@@ -67,3 +67,6 @@ public sealed record RequestDeletion(
 public sealed record TransferOwnership(
     Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At, string DestinationScope)
     : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record RejectUploadTarget(Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At,
+    Guid BatchId, Guid TargetId, string ObjectVersion) : MetadataCommand(FileId, OperationId, ExpectedRevision, At);

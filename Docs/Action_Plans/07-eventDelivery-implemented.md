@@ -26,3 +26,7 @@ Public immutable event envelopes, consumer registration, optional delivery recor
 ## Dependencies and risks
 
 Depends on 02–04. The outbox is a proposed delivery mechanism for hosts that enable it. RabbitMQ, sockets and SignalR are examples of host choices.
+
+## Deviations
+
+Hosts can enable a generic-host poller or drive the portable dispatcher from a dedicated scope. A subscriber needs only the configured catalog and its own handler. See [the delivery contract](../events.md).

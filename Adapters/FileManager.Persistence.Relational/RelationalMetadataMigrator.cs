@@ -6,7 +6,7 @@ namespace FileManager.Persistence.Relational;
 
 internal sealed class RelationalMetadataMigrator(RelationalConnectionSource source) : IRelationalMetadataMigrator
 {
-    private const int LatestVersion = 3;
+    private const int LatestVersion = 4;
     internal const int ScopeIndexVersion = 3;
 
     public async Task MigrateAsync(int? targetVersion = null, CancellationToken cancellationToken = default)
@@ -134,6 +134,15 @@ internal sealed class RelationalMetadataMigrator(RelationalConnectionSource sour
                 file_id {id} NOT NULL UNIQUE,
                 PRIMARY KEY (owner_key, file_id),
                 FOREIGN KEY (file_id) REFERENCES {settings.Table("files")} (file_id)
+                """);
+        }
+
+        if (version == 4)
+        {
+            yield return dialect.CreateTable(settings.Table("event_positions"), $"""
+                position_id {hash} NOT NULL PRIMARY KEY,
+                revision BIGINT NOT NULL,
+                payload {payload} NOT NULL
                 """);
         }
 

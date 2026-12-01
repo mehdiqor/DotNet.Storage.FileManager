@@ -9,6 +9,6 @@ A .NET 10 SDK for file metadata and object storage. The package family separates
 - `FileManager.Persistence.MongoDb` provides document metadata. See [the MongoDB guide](Docs/mongodb-provider.md).
 - `FileManager.AspNetCore` provides optional HTTP bindings. See [access and references](Docs/file-access.md).
 
-See [the API baseline](Docs/public-api.md) for the compatibility and packaging details and [the specification](Docs/source.md) for the release behavior.
+See [lifecycle event delivery](Docs/events.md) and [the API baseline](Docs/public-api.md) for the compatibility and packaging details and [the specification](Docs/source.md) for the release behavior.
 
 Run `dotnet test` locally. The ASP.NET Core sample runs with `dotnet run --project Samples/FileManager.Sample` or `docker compose up --build`. Configure its S3 connection under `FileManager:S3` and use the `/health` and `/health/storage` endpoints to check the running host.

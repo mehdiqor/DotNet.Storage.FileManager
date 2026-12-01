@@ -1,3 +1,4 @@
+using FileManager.Events;
 using System.Security.Cryptography;
 using System.Text;
 using MongoDB.Driver;
@@ -138,10 +139,10 @@ internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHan
         }
 
         await StoreChangesAsync(session, current, next, ct);
-        if (catalog.CaptureEvents && command.Event is { } message)
+        if (catalog.CaptureEvents && LifecycleEvents.From(command, next) is { } message)
         {
             await catalog.Events.InsertOneAsync(session,
-                new(Key(message.Id), id, next.Revision, Write(message)), cancellationToken: ct);
+                new(Key(message.Id), id, next.Revision, Write(message), Due: message.OccurredAt.UtcTicks), cancellationToken: ct);
         }
 
         await catalog.Operations.InsertOneAsync(session,

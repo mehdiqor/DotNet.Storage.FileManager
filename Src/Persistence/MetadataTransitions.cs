@@ -75,6 +75,7 @@ public static class MetadataTransitions
                     (batch.ExpiresAt <= begin.At || batch.Targets.All(target => target.PublishedBlobId is not null))) =>
                 current with { Uploads = current.Uploads.Add(begin.Batch) },
             PublishUploadTarget publish => Publish(current, publish),
+            RejectUploadTarget reject => Reject(current, reject),
             EditFileMetadata edit when current.State is FileLifecycle.Pending or FileLifecycle.Available &&
                 !current.Upload.IsContentAnchor =>
                 current with { Upload = current.Upload with { Name = edit.Name, Title = edit.Title } },
@@ -142,6 +143,22 @@ public static class MetadataTransitions
             ThumbnailBlobId = target.Slot == RepresentationSlot.Thumbnail ? command.Blob.Id : file.ThumbnailBlobId,
             State = target.Slot == RepresentationSlot.Main ? FileLifecycle.Available : file.State
         };
+    }
+
+    private static FileSnapshot? Reject(FileSnapshot file, RejectUploadTarget command)
+    {
+        if (file.State is not (FileLifecycle.Pending or FileLifecycle.Available) ||
+            string.IsNullOrWhiteSpace(command.ObjectVersion))
+            return null;
+
+        var batch = file.Uploads.FirstOrDefault(value => value.Id == command.BatchId);
+        var target = batch?.Targets.FirstOrDefault(value => value.Id == command.TargetId);
+        if (batch is null || batch.ExpiresAt <= command.At || target is null ||
+            target.PublishedBlobId is not null || target.RejectedVersion == command.ObjectVersion)
+            return null;
+
+        var updated = target with { RejectedVersion = command.ObjectVersion };
+        return file with { Uploads = file.Uploads.Replace(batch, batch with { Targets = batch.Targets.Replace(target, updated) }) };
     }
 
     private static FileSnapshot? SetBlob(FileSnapshot file, BlobVersion blob)

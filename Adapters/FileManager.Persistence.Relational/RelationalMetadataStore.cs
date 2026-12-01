@@ -1,3 +1,4 @@
+using FileManager.Events;
 using System.Data;
 using System.Data.Common;
 using System.Text.Json;
@@ -218,7 +219,7 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
                 ("blob", blob.Id.ToString("N")), ("digest", blob.Sha256.ToUpperInvariant()));
         }
 
-        if (_source.Settings.Options.CaptureEvents && command.Event is { } message)
+        if (_source.Settings.Options.CaptureEvents && LifecycleEvents.From(command, next) is { } message)
         {
             await ExecuteAsync(connection, transaction, cancellationToken, $"""
                 INSERT INTO {_events} (event_id, file_id, revision, occurred_at, payload)

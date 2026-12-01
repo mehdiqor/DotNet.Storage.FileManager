@@ -152,7 +152,7 @@ public sealed class RelationalProviderTests(ITestOutputHelper output)
             await db.OpenAsync();
             foreach (var catalog in new[] { qualifiedPrefix, $"{qualifiedPrefix}_new" })
             {
-                foreach (var table in new[] { "host", "events", "blobs", "operations", "scopes", "files", "migrations" })
+                foreach (var table in new[] { "host", "event_positions", "events", "blobs", "operations", "scopes", "files", "migrations" })
                 {
                     await ExecuteAsync(db, null, $"DROP TABLE IF EXISTS {catalog}_{table}");
                 }
@@ -213,7 +213,7 @@ public sealed class RelationalProviderTests(ITestOutputHelper output)
             await transaction.RollbackAsync();
         }
 
-        Assert.Equal(0, Convert.ToInt32(await ScalarAsync(connection, null, $"SELECT COUNT(*) FROM {eventTable}")));
+        Assert.Equal(0, Convert.ToInt32(await ScalarAsync(connection, null, $"SELECT COUNT(*) FROM {eventTable} WHERE event_id = '{message.Id:N}'")));
         Assert.Equal(0, Convert.ToInt32(await ScalarAsync(connection, null, $"SELECT COUNT(*) FROM {hostTable}")));
         Assert.Empty((await store.FindAsync(file.Id))?.References ?? []);
 
@@ -232,8 +232,8 @@ public sealed class RelationalProviderTests(ITestOutputHelper output)
         }
 
         Assert.Equal(1, Convert.ToInt32(await ScalarAsync(connection, null, $"SELECT COUNT(*) FROM {hostTable}")));
-        Assert.Equal(1, Convert.ToInt32(await ScalarAsync(connection, null, $"SELECT COUNT(*) FROM {eventTable}")));
-        Assert.Equal(now.UtcTicks, Convert.ToInt64(await ScalarAsync(connection, null, $"SELECT occurred_at FROM {eventTable}")));
+        Assert.Equal(1, Convert.ToInt32(await ScalarAsync(connection, null, $"SELECT COUNT(*) FROM {eventTable} WHERE event_id = '{message.Id:N}'")));
+        Assert.Equal(now.UtcTicks, Convert.ToInt64(await ScalarAsync(connection, null, $"SELECT occurred_at FROM {eventTable} WHERE event_id = '{message.Id:N}'")));
 
         await using var scope = readers.CreateAsyncScope();
         var reader = scope.ServiceProvider.GetRequiredService<IMetadataStore>();

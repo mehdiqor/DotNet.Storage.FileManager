@@ -30,7 +30,7 @@ internal sealed class FileSdkFixture(WebApplication host, string path, FixtureCl
     internal IServiceProvider Services => host.Services;
     internal FixtureClock Clock => clock;
 
-    internal static async Task<FileSdkFixture> CreateAsync()
+    internal static async Task<FileSdkFixture> CreateAsync(Action<FileManagerBuilder>? configure = null, bool captureEvents = false)
     {
         var path = Path.Combine(Path.GetTempPath(), $"filemanager-access-{Guid.NewGuid():N}.sqlite");
         var builder = WebApplication.CreateBuilder();
@@ -42,7 +42,7 @@ internal sealed class FileSdkFixture(WebApplication host, string path, FixtureCl
         builder.Services.AddFileManager(files =>
         {
             files.Services.AddSingleton<IObjectStorage>(services => services.GetRequiredService<FixtureStorage>());
-            files.UseSqlite(services => services.GetRequiredService<SqliteConnection>())
+            files.UseSqlite(services => services.GetRequiredService<SqliteConnection>(), new(CaptureEvents: captureEvents))
                 .UseAuthorization<Policy>()
                 .ConfigureUploads(options => options.Purposes.Add("asset",
                     new(4096, new HashSet<string> { "application/octet-stream" }, ReuseVerifiedContent: true)))
@@ -51,6 +51,7 @@ internal sealed class FileSdkFixture(WebApplication host, string path, FixtureCl
                     options.CleanupGracePeriod = TimeSpan.FromMinutes(1);
                     options.MaximumDownloadLinkLifetime = TimeSpan.FromMinutes(1);
                 });
+            configure?.Invoke(files);
         });
         builder.Services.AddControllers().AddFileManagerHttp<ActorResolver>();
         builder.Services.AddAuthentication("fixture").AddScheme<AuthenticationSchemeOptions, FixtureAuthentication>("fixture", _ => { });

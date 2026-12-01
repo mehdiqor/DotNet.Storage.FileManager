@@ -29,7 +29,10 @@ internal sealed class MongoCatalog(IMongoClient client, string databaseName, Mon
     internal IMongoCollection<ChildDocument> Versions => Collection<ChildDocument>("versions");
     internal IMongoCollection<ChildDocument> References => Collection<ChildDocument>("references");
     internal IMongoCollection<ChildDocument> Work => Collection<ChildDocument>("work");
-    internal IMongoCollection<ChildDocument> Events => Collection<ChildDocument>("events");
+    internal IMongoCollection<ChildDocument> Events => Collection<ChildDocument>("events")
+        .WithReadPreference(ReadPreference.Primary).WithReadConcern(ReadConcern.Majority).WithWriteConcern(WriteConcern.WMajority);
+    internal IMongoCollection<EventPosition> EventPositions => Collection<EventPosition>("event_positions")
+        .WithReadPreference(ReadPreference.Primary).WithReadConcern(ReadConcern.Majority).WithWriteConcern(WriteConcern.WMajority);
     internal IMongoCollection<OperationDocument> Operations => Collection<OperationDocument>("operations");
     internal IMongoCollection<BsonDocument> Schema => Collection<BsonDocument>("schema");
 

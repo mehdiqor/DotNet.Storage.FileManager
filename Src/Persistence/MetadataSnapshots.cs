@@ -28,7 +28,7 @@ public sealed record MetadataWork(
 /// <summary>A transport-neutral event captured with its originating metadata change.</summary>
 public sealed record MetadataEvent(
     Guid Id, string Kind, int SchemaVersion, Guid FileId, Guid? BlobId,
-    DateTimeOffset OccurredAt, string? CorrelationId = null);
+    DateTimeOffset OccurredAt, string? CorrelationId = null, long Sequence = 0, string? Scope = null, bool? Available = null);
 
 /// <summary>A consistent snapshot at the specified revision. Children are immutable values.</summary>
 public sealed record FileSnapshot(
@@ -51,7 +51,7 @@ public enum RepresentationSlot { Main, Thumbnail }
 
 public sealed record UploadTargetState(
     Guid Id, RepresentationSlot Slot, string MediaType, long? DeclaredLength,
-    string? DeclaredDigest, Guid? PublishedBlobId = null, string? ObjectVersion = null);
+    string? DeclaredDigest, Guid? PublishedBlobId = null, string? ObjectVersion = null, string? RejectedVersion = null);
 
 public sealed record UploadBatch(
     Guid Id, string Fingerprint, DateTimeOffset ExpiresAt, bool Direct,

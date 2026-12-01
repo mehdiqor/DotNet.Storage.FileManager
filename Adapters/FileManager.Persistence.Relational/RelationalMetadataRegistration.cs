@@ -1,4 +1,5 @@
 using System.Data.Common;
+using FileManager.Events;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FileManager.Persistence.Relational;
@@ -35,6 +36,7 @@ public static class RelationalMetadataRegistration
         builder.Services.AddScoped(source);
         builder.Services.AddScoped<IRelationalMetadataStore, RelationalMetadataStore>();
         builder.Services.AddScoped<IMetadataStore>(services => services.GetRequiredService<IRelationalMetadataStore>());
+        builder.Services.AddScoped<IFileEventStore, RelationalEventStore>();
         builder.Services.AddScoped<IRelationalMetadataMigrator, RelationalMetadataMigrator>();
         return builder;
     }

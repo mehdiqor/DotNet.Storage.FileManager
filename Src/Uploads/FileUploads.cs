@@ -227,18 +227,34 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
         if (batch.Direct && string.IsNullOrEmpty(staged.VersionId) && string.IsNullOrEmpty(staged.ETag))
             throw new FileOperationException(FileError.Unavailable);
 
-        var purpose = validation.GetPurpose(file.Upload.Purpose);
-        var expected = new UploadContent(target.MediaType, target.DeclaredLength, target.DeclaredDigest);
-        validation.ValidateContent(expected, purpose);
-        if (staged.Length > purpose.MaximumBytes)
-            throw new FileOperationException(FileError.TooLarge);
-        if (expected.DeclaredLength is { } exact && exact != staged.Length)
-            throw new FileOperationException(FileError.LengthMismatch);
+        var version = expectedVersion ?? staged.VersionId ?? staged.ETag;
+        try
+        {
+            var purpose = validation.GetPurpose(file.Upload.Purpose);
+            var expected = new UploadContent(target.MediaType, target.DeclaredLength, target.DeclaredDigest);
+            validation.ValidateContent(expected, purpose);
+            if (staged.Length > purpose.MaximumBytes)
+                throw new FileOperationException(FileError.TooLarge);
+            if (expected.DeclaredLength is { } exact && exact != staged.Length)
+                throw new FileOperationException(FileError.LengthMismatch);
 
-        await using var source = await storage.OpenAsync(key, expected: staged, cancellationToken: ct);
-        await using var verified = await spool.VerifyAsync(source.Content,
-            expected with { DeclaredLength = staged.Length }, purpose, ct);
-        return await PublishAsync(file, batch, target, verified, purpose, expectedVersion ?? staged.VersionId ?? staged.ETag, ct);
+            await using var source = await storage.OpenAsync(key, expected: staged, cancellationToken: ct);
+            await using var verified = await spool.VerifyAsync(source.Content,
+                expected with { DeclaredLength = staged.Length }, purpose, ct);
+            return await PublishAsync(file, batch, target, verified, purpose, version, ct);
+        }
+        catch (FileOperationException exception) when (version is not null &&
+            exception.Code is FileError.TooLarge or FileError.LengthMismatch or FileError.DigestMismatch or
+                FileError.SignatureMismatch or FileError.InvalidUpload)
+        {
+            if (metadata.Capabilities.HasFlag(MetadataCapabilities.EventCapture))
+            {
+                await metadata.ApplyAsync(new RejectUploadTarget(file.Id, Guid.NewGuid(), file.Revision,
+                    clock.GetUtcNow(), batch.Id, target.Id, version.Trim('"')), ct);
+            }
+
+            throw;
+        }
     }
 
     private async Task<UploadCompletionRes> PublishAsync(FileSnapshot file, UploadBatch batch, UploadTargetState target,

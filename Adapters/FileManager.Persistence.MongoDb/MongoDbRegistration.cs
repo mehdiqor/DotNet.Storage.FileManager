@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using FileManager.Events;
 using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Driver;
 
@@ -33,6 +34,7 @@ public static partial class MongoDbRegistration
         builder.Services.AddSingleton(services => new MongoCatalog(client(services), databaseName, settings));
         builder.Services.AddScoped<IMongoMetadataStore, MongoMetadataStore>();
         builder.Services.AddScoped<IMetadataStore>(services => services.GetRequiredService<IMongoMetadataStore>());
+        builder.Services.AddScoped<IFileEventStore, MongoEventStore>();
         builder.Services.AddScoped<IMongoMetadataMigrator, MongoMetadataMigrator>();
         return builder;
     }

@@ -1,3 +1,4 @@
+using FileManager.Events;
 using FileManager.Persistence;
 using FileManager.Persistence.MongoDb;
 using FileManager.Storage.S3;
@@ -94,12 +95,25 @@ public sealed class MongoProviderTests
         await session.AbortTransactionAsync();
 
         Assert.Equal(0, await hostCollection.CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty));
+        Assert.Null(await scope.ServiceProvider.GetRequiredService<IFileEventStore>()
+            .NextAsync(file.Id, file.Revision, CancellationToken.None));
+        var dispatched = scope.ServiceProvider.GetRequiredService<List<MetadataEvent>>();
+        for (var index = 0; index < 3; index++)
+            await scope.ServiceProvider.GetRequiredService<IFileEventDispatcher>().DispatchAsync();
+        Assert.DoesNotContain(dispatched, message => message.Id == attach.OperationId);
         Assert.Empty(Assert.IsType<FileSnapshot>(await store.FindAsync(file.Id)).References);
         Assert.Empty(Assert.IsType<FileSnapshot>(await store.FindAsync(file.Id)).Work);
 
         Assert.Equal(MetadataOutcome.Applied, (await session.WithTransactionAsync(StageAsync)).Outcome);
         Assert.Equal(MetadataOutcome.Replayed, (await session.WithTransactionAsync(StageAsync)).Outcome);
         var committed = Assert.IsType<FileSnapshot>(await store.FindAsync(file.Id));
+        var message = await scope.ServiceProvider.GetRequiredService<IFileEventStore>()
+            .NextAsync(file.Id, file.Revision, CancellationToken.None);
+        Assert.Equal(attach.OperationId, message?.Id);
+        Assert.Equal("ReferenceAdded", message?.Kind);
+        for (var index = 0; index < 3; index++)
+            await scope.ServiceProvider.GetRequiredService<IFileEventDispatcher>().DispatchAsync();
+        Assert.Single(dispatched, value => value.Id == attach.OperationId);
         Assert.Equal(reference, Assert.Single(committed.References));
         Assert.Equal(work.WorkId, Assert.Single(committed.Work).Id);
         Assert.Equal(1, await hostCollection.CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty));
@@ -136,8 +150,14 @@ public sealed class MongoProviderTests
         var configuration = new ConfigurationManager();
         configuration["AccessKey"] = "test";
         configuration["SecretKey"] = "test";
-        return new ServiceCollection()
-            .AddFileManager(files => files.UseMongoDb(client, database).UseS3(configuration))
+        var dispatched = new List<MetadataEvent>();
+        return new ServiceCollection().AddSingleton(dispatched)
+            .AddFileManager(files => files.UseMongoDb(client, database, new(CaptureEvents: true)).UseS3(configuration)
+                .AddEventHandler("test", (_, message, _) =>
+                {
+                    dispatched.Add(message);
+                    return Task.CompletedTask;
+                }))
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 

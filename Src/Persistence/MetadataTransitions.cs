@@ -13,6 +13,7 @@ public static class MetadataTransitions
     public static string Fingerprint(MetadataCommand command) =>
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
+            Format = 1,
             Kind = command.GetType().Name,
             Intent = JsonSerializer.SerializeToElement(command, command.GetType())
         })));
@@ -23,12 +24,11 @@ public static class MetadataTransitions
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerScope);
         ArgumentException.ThrowIfNullOrWhiteSpace(idempotencyKey);
 
-        if (ownerScope.Length > 256 || idempotencyKey.Length > 256)
-            throw new ArgumentOutOfRangeException(nameof(idempotencyKey));
-
-        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
-            new[] { ownerScope, idempotencyKey })));
+        return KeyForPair(ownerScope, idempotencyKey);
     }
+
+    /// <summary>Produces the unique identity of a physical object location.</summary>
+    public static string BlobLocationKey(BlobVersion blob) => KeyForPair(blob.Store, blob.Key);
 
     /// <summary>
     /// Returns the next snapshot, or null with an outcome that leaves the store unchanged.
@@ -77,6 +77,9 @@ public static class MetadataTransitions
         next = next with { Revision = checked(current.Revision + 1) };
         return (new(MetadataOutcome.Applied, next.Id, next.Revision), next);
     }
+
+    private static string KeyForPair(string first, string second) =>
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new[] { first, second })));
 
     private static FileSnapshot? SetBlob(FileSnapshot file, BlobVersion blob)
     {

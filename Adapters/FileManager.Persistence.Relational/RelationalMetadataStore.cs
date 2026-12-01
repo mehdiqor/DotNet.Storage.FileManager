@@ -1,0 +1,256 @@
+using System.Data;
+using System.Data.Common;
+using System.Text.Json;
+using static FileManager.Persistence.Relational.RelationalCommands;
+
+namespace FileManager.Persistence.Relational;
+
+internal sealed class RelationalMetadataStore : IRelationalMetadataStore
+{
+    private readonly RelationalConnectionSource _source;
+    private readonly DbTransaction? _transaction;
+    private readonly string _files;
+    private readonly string _operations;
+    private readonly string _events;
+    private readonly string _blobs;
+
+    public RelationalMetadataStore(RelationalConnectionSource source) : this(source, null)
+    {
+    }
+
+    private RelationalMetadataStore(RelationalConnectionSource source, DbTransaction? transaction)
+    {
+        _source = source;
+        _transaction = transaction;
+        _files = source.Settings.Table("files");
+        _operations = source.Settings.Table("operations");
+        _events = source.Settings.Table("events");
+        _blobs = source.Settings.Table("blobs");
+    }
+
+    public MetadataCapabilities Capabilities =>
+        (_source.CanEnlist ? MetadataCapabilities.HostTransactions : MetadataCapabilities.None) |
+        (_source.Settings.Options.CaptureEvents ? MetadataCapabilities.EventCapture : MetadataCapabilities.None);
+
+    public IMetadataStore Enlist(DbTransaction transaction)
+    {
+        ArgumentNullException.ThrowIfNull(transaction);
+
+        if (_transaction is not null || transaction.Connection is not { State: ConnectionState.Open } connection ||
+            !_source.IsHostConnection(connection))
+            throw new ArgumentException(
+                "Enlist an active local transaction on the same host connection registered for FileManager.",
+                nameof(transaction));
+
+        return new RelationalMetadataStore(_source, transaction);
+    }
+
+    public async Task<FileSnapshot?> FindAsync(Guid fileId, CancellationToken cancellationToken = default) =>
+        await WithConnectionAsync(connection => ReadFileAsync(connection, _transaction, fileId, cancellationToken),
+            cancellationToken);
+
+    public async Task<FileSnapshot?> FindUploadAsync(
+        string ownerScope, string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        var key = MetadataTransitions.UploadKey(ownerScope, idempotencyKey);
+        return await WithConnectionAsync(connection => ReadSnapshotAsync(connection, _transaction,
+            $"SELECT payload FROM {_files} WHERE upload_key = @key", key, cancellationToken), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<FileSnapshot>> ListAsync(
+        Guid? after, int limit, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 1000);
+
+        var sql = _source.Settings.Dialect.Limit(
+            $"SELECT payload FROM {_files} WHERE file_id > @after ORDER BY file_id");
+        return await WithConnectionAsync(async connection =>
+        {
+            await using var command = Create(connection, _transaction, sql,
+                ("after", after?.ToString("N") ?? string.Empty), ("limit", limit));
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            var results = new List<FileSnapshot>(limit);
+            while (await reader.ReadAsync(cancellationToken))
+                results.Add(Deserialize(reader.GetString(0)));
+
+            return results;
+        }, cancellationToken);
+    }
+
+    public async Task<MetadataResult> ApplyAsync(MetadataCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var fingerprint = MetadataTransitions.Fingerprint(command);
+        var dialect = _source.Settings.Dialect;
+
+        try
+        {
+            return await WithConnectionAsync(async connection =>
+            {
+                if (_transaction is { } host)
+                    return await ApplyWithinSavepointAsync(connection, host, command, fingerprint, cancellationToken);
+
+                await using var transaction = await connection.BeginTransactionAsync(dialect.WriteIsolation, cancellationToken);
+                var result = await ApplyCoreAsync(connection, transaction, command, fingerprint, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return result;
+            }, cancellationToken);
+        }
+        catch (DbException exception) when (dialect.IsUniqueViolation(exception))
+        {
+            return await WithConnectionAsync(connection =>
+                ReadReplayAsync(connection, _transaction, command, fingerprint, cancellationToken),
+                cancellationToken) ?? new(MetadataOutcome.Conflict, command.FileId);
+        }
+        catch (DbException exception) when (dialect.IsRetryable(exception))
+        {
+            throw new MetadataRetryException(exception);
+        }
+    }
+
+    private async Task<MetadataResult> ApplyWithinSavepointAsync(
+        DbConnection connection, DbTransaction transaction, MetadataCommand command,
+        string fingerprint, CancellationToken cancellationToken)
+    {
+        var savepoint = $"fm_{Guid.NewGuid():N}"[..26];
+        var dialect = _source.Settings.Dialect;
+        var release = dialect.ReleaseSavepoint(savepoint);
+        await ExecuteAsync(connection, transaction, cancellationToken, dialect.CreateSavepoint(savepoint));
+
+        try
+        {
+            var result = await ApplyCoreAsync(connection, transaction, command, fingerprint, cancellationToken);
+            if (release is not null)
+                await ExecuteAsync(connection, transaction, cancellationToken, release);
+
+            return result;
+        }
+        catch (DbException exception) when (dialect.IsRetryable(exception))
+        {
+            // Some engines roll back the entire native transaction on a deadlock.
+            throw;
+        }
+        catch
+        {
+            if (transaction.Connection is not null)
+            {
+                await ExecuteAsync(connection, transaction, CancellationToken.None, dialect.RollbackToSavepoint(savepoint));
+                if (release is not null)
+                    await ExecuteAsync(connection, transaction, CancellationToken.None, release);
+            }
+
+            throw;
+        }
+    }
+
+    private async Task<MetadataResult> ApplyCoreAsync(
+        DbConnection connection, DbTransaction transaction, MetadataCommand command,
+        string fingerprint, CancellationToken cancellationToken)
+    {
+        var replay = await ReadReplayAsync(connection, transaction, command, fingerprint, cancellationToken);
+        if (replay is not null)
+            return replay;
+
+        var current = await ReadFileAsync(connection, transaction, command.FileId, cancellationToken);
+        var (result, next) = MetadataTransitions.Apply(current, command);
+        if (next is null)
+        {
+            return await ReadReplayAsync(connection, transaction, command, fingerprint, cancellationToken) ?? result;
+        }
+
+        var fileId = next.Id.ToString("N");
+        var payload = JsonSerializer.Serialize(next);
+        if (current is null)
+        {
+            await ExecuteAsync(connection, transaction, cancellationToken,
+                $"INSERT INTO {_files} (file_id, upload_key, revision, payload) VALUES (@file, @key, @revision, @payload)",
+                ("file", fileId), ("key", MetadataTransitions.UploadKey(next.Upload.OwnerScope, next.Upload.IdempotencyKey)),
+                ("revision", next.Revision), ("payload", payload));
+        }
+        else
+        {
+            var changed = await ExecuteAsync(connection, transaction, cancellationToken, $"""
+                UPDATE {_files} SET revision = @revision, payload = @payload
+                WHERE file_id = @file AND revision = @expected
+                """, ("revision", next.Revision), ("payload", payload), ("file", fileId), ("expected", current.Revision));
+            if (changed == 0)
+            {
+                return await ReadReplayAsync(connection, transaction, command, fingerprint, cancellationToken)
+                    ?? new(MetadataOutcome.Conflict, command.FileId);
+            }
+        }
+
+        var blob = command switch
+        {
+            AttachVerifiedBlob attach => attach.Blob,
+            SwitchRepresentation replace => replace.Blob,
+            _ => null
+        };
+        if (blob is not null)
+        {
+            await ExecuteAsync(connection, transaction, cancellationToken, $"""
+                INSERT INTO {_blobs} (location, file_id, blob_id, digest)
+                VALUES (@location, @file, @blob, @digest)
+                """, ("location", MetadataTransitions.BlobLocationKey(blob)), ("file", fileId),
+                ("blob", blob.Id.ToString("N")), ("digest", blob.Sha256.ToUpperInvariant()));
+        }
+
+        if (_source.Settings.Options.CaptureEvents && command.Event is { } message)
+        {
+            await ExecuteAsync(connection, transaction, cancellationToken, $"""
+                INSERT INTO {_events} (event_id, file_id, revision, occurred_at, payload)
+                VALUES (@event, @file, @revision, @at, @payload)
+                """, ("event", message.Id.ToString("N")), ("file", fileId), ("revision", next.Revision),
+                ("at", message.OccurredAt.UtcTicks), ("payload", JsonSerializer.Serialize(message)));
+        }
+
+        await ExecuteAsync(connection, transaction, cancellationToken, $"""
+            INSERT INTO {_operations} (operation_id, file_id, fingerprint, revision)
+            VALUES (@operation, @file, @fingerprint, @revision)
+            """, ("operation", command.OperationId.ToString("N")), ("file", fileId),
+            ("fingerprint", fingerprint), ("revision", next.Revision));
+
+        return result;
+    }
+
+    private async Task<MetadataResult?> ReadReplayAsync(
+        DbConnection connection, DbTransaction? transaction, MetadataCommand command,
+        string fingerprint, CancellationToken cancellationToken)
+    {
+        await using var query = Create(connection, transaction,
+            $"SELECT file_id, fingerprint, revision FROM {_operations} WHERE operation_id = @operation",
+            ("operation", command.OperationId.ToString("N")));
+        await using var reader = await query.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+            return null;
+
+        return string.Equals(reader.GetString(1), fingerprint, StringComparison.Ordinal)
+            ? new(MetadataOutcome.Replayed, Guid.ParseExact(reader.GetString(0), "N"), reader.GetInt64(2))
+            : new(MetadataOutcome.Conflict, command.FileId);
+    }
+
+    private async Task<FileSnapshot?> ReadFileAsync(
+        DbConnection connection, DbTransaction? transaction, Guid fileId, CancellationToken cancellationToken) =>
+        await ReadSnapshotAsync(connection, transaction, $"SELECT payload FROM {_files} WHERE file_id = @key",
+            fileId.ToString("N"), cancellationToken);
+
+    private static async Task<FileSnapshot?> ReadSnapshotAsync(
+        DbConnection connection, DbTransaction? transaction, string sql, string key, CancellationToken cancellationToken)
+    {
+        await using var command = Create(connection, transaction, sql, ("key", key));
+        return await command.ExecuteScalarAsync(cancellationToken) is string payload ? Deserialize(payload) : null;
+    }
+
+    private async Task<T> WithConnectionAsync<T>(Func<DbConnection, Task<T>> action, CancellationToken cancellationToken)
+    {
+        if (_transaction is null)
+            return await _source.UseAsync(action, cancellationToken);
+
+        var connection = _transaction.Connection ?? throw new InvalidOperationException("The host transaction has ended.");
+        return await action(connection);
+    }
+
+    private static FileSnapshot Deserialize(string payload) =>
+        JsonSerializer.Deserialize<FileSnapshot>(payload) ?? throw new InvalidDataException("Invalid file metadata snapshot.");
+}

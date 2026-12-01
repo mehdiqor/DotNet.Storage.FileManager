@@ -41,7 +41,8 @@ public interface IMetadataStore
 
     /// <summary>
     /// Atomically checks the operation journal and expected revision, applies the change, and captures its
-    /// optional event. Successful commands advance the revision once. Conflicts and blocked commands do
+    /// optional event. A physical blob location is reserved by one file across the store. Successful
+    /// commands advance the revision once. Conflicts and blocked commands do
     /// not mutate any data. A successful replay returns the original revision.
     /// </summary>
     Task<MetadataResult> ApplyAsync(MetadataCommand command, CancellationToken cancellationToken = default);

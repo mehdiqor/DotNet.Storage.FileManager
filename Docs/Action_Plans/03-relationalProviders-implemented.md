@@ -26,3 +26,7 @@ Relational model, provider-specific migrations, DI extensions and real database 
 ## Dependencies and risks
 
 Depends on 02. Publish verified database and driver versions with measured limitations. [EF Core providers](https://learn.microsoft.com/en-us/ef/core/providers/) · [Transaction sharing](https://learn.microsoft.com/en-us/ef/core/saving/transactions#cross-context-transaction)
+
+## Deviations
+
+The four adapters use native ADO.NET drivers, including MySqlConnector without Pomelo. The host can still reuse an EF Core connection and transaction. The schema stores references, file versions and leases in a CAS snapshot, with relational uniqueness records for upload intents and physical blob locations and an optional committed event journal. Query-specific indexes for work scheduling and reads belong with those workflows. The populated upgrade fixture covers the new relational catalog from version 1 to 2. Legacy schema adoption remains in plan 10. See [the tested support matrix and migration guide](../relational-providers.md).

@@ -23,7 +23,7 @@ internal static class MetadataConformance
 
         var upload = NewUpload();
         var otherClaim = upload with { FileId = Guid.NewGuid(), OperationId = Guid.NewGuid() };
-        var claims = await Task.WhenAll(store.ApplyAsync(upload), competingStore.ApplyAsync(otherClaim));
+        var claims = await RaceAsync(() => store.ApplyAsync(upload), () => competingStore.ApplyAsync(otherClaim));
         Assert.Single(claims, result => result.Outcome == MetadataOutcome.Applied);
         Assert.Single(claims, result => result.Outcome == MetadataOutcome.Conflict);
 
@@ -35,13 +35,22 @@ internal static class MetadataConformance
         Assert.Null(await store.FindUploadAsync(upload.Session.OwnerScope, "UPLOAD"));
 
         var attach = new AttachVerifiedBlob(found.Id, Guid.NewGuid(), found.Revision, Now, NewBlob());
-        var attached = await store.ApplyAsync(attach);
-        Assert.Equal(MetadataOutcome.Applied, attached.Outcome);
+        var attachments = await RaceAsync(() => store.ApplyAsync(attach), () => competingStore.ApplyAsync(attach));
+        var attached = Assert.Single(attachments, result => result.Outcome == MetadataOutcome.Applied);
+        Assert.Equal(attached with { Outcome = MetadataOutcome.Replayed },
+            Assert.Single(attachments, result => result.Outcome == MetadataOutcome.Replayed));
+
+        var another = NewUpload();
+        Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(another)).Outcome);
+        var duplicateBlob = attach.Blob with { Id = Guid.NewGuid() };
+        var duplicateLocation = new AttachVerifiedBlob(another.FileId, Guid.NewGuid(), 1, Now, duplicateBlob);
+        Assert.Equal(MetadataOutcome.Conflict, (await competingStore.ApplyAsync(duplicateLocation)).Outcome);
+        Assert.Equal(1, (await competingStore.FindAsync(another.FileId))?.Revision);
 
         var replace = new SwitchRepresentation(found.Id, Guid.NewGuid(), 2, Now, NewBlob());
         var refToRecord = new HostReference("test", "record", "primary");
         var add = new AddReference(found.Id, Guid.NewGuid(), 2, Now, refToRecord);
-        var writes = await Task.WhenAll(store.ApplyAsync(replace), competingStore.ApplyAsync(add));
+        var writes = await RaceAsync(() => store.ApplyAsync(replace), () => competingStore.ApplyAsync(add));
         Assert.Single(writes, result => result.Outcome == MetadataOutcome.Applied);
         Assert.Single(writes, result => result.Outcome == MetadataOutcome.Conflict);
 
@@ -81,7 +90,7 @@ internal static class MetadataConformance
         var add = new AddReference(file.Id, Guid.NewGuid(), 3, Now, reference);
         var claim = new ClaimWork(file.Id, Guid.NewGuid(), 3, Now, workId, leaseId, Now.AddMinutes(1));
 
-        var results = await Task.WhenAll(store.ApplyAsync(add), competingStore.ApplyAsync(claim));
+        var results = await RaceAsync(() => store.ApplyAsync(add), () => competingStore.ApplyAsync(claim));
         Assert.Single(results, result => result.Outcome == MetadataOutcome.Applied);
 
         if (results[0].Outcome == MetadataOutcome.Applied)
@@ -142,6 +151,19 @@ internal static class MetadataConformance
 
         Assert.Equal(observed.Order(), observed);
         Assert.All(files, file => Assert.Contains(file.FileId, observed));
+    }
+
+    private static async Task<MetadataResult[]> RaceAsync(
+        Func<Task<MetadataResult>> first, Func<Task<MetadataResult>> second)
+    {
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tasks = new[] { first, second }.Select(operation => Task.Run(async () =>
+        {
+            await start.Task;
+            return await operation();
+        })).ToArray();
+        start.SetResult();
+        return await Task.WhenAll(tasks);
     }
 
     internal static async Task<FileSnapshot> SeedAvailableAsync(IMetadataStore store)

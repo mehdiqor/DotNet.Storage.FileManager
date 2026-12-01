@@ -41,6 +41,15 @@ internal sealed class ExampleMetadataStore(ExampleMetadataDatabase database) : I
             if (next is null)
                 return result;
 
+            var blob = command switch
+            {
+                AttachVerifiedBlob attach => attach.Blob,
+                SwitchRepresentation replace => replace.Blob,
+                _ => null
+            };
+            if (blob is not null && !database.Locations.Add(MetadataTransitions.BlobLocationKey(blob)))
+                return new(MetadataOutcome.Conflict, command.FileId);
+
             if (command is ClaimUpload claim)
             {
                 var key = MetadataTransitions.UploadKey(claim.Session.OwnerScope, claim.Session.IdempotencyKey);
@@ -60,6 +69,7 @@ internal sealed class ExampleMetadataDatabase : IDisposable
     private readonly SemaphoreSlim _mutex = new(1);
 
     internal Dictionary<Guid, FileSnapshot> Files { get; } = [];
+    internal HashSet<string> Locations { get; } = new(StringComparer.Ordinal);
     internal Dictionary<string, Guid> Uploads { get; } = new(StringComparer.Ordinal);
     internal Dictionary<Guid, (string Fingerprint, MetadataResult Result)> Operations { get; } = [];
 

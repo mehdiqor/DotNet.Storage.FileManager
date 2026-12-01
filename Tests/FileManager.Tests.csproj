@@ -9,5 +9,9 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
+    <ProjectReference Include="../Adapters/FileManager.Persistence.SqlServer/FileManager.Persistence.SqlServer.csproj" />
+    <ProjectReference Include="../Adapters/FileManager.Persistence.MySql/FileManager.Persistence.MySql.csproj" />
+    <ProjectReference Include="../Adapters/FileManager.Persistence.PostgreSql/FileManager.Persistence.PostgreSql.csproj" />
+    <ProjectReference Include="../Adapters/FileManager.Persistence.Sqlite/FileManager.Persistence.Sqlite.csproj" />
   </ItemGroup>
 </Project>

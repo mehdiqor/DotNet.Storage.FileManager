@@ -156,6 +156,16 @@ internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHan
         var id = Key(next.Id);
         foreach (var blob in next.Versions.Except(current?.Versions ?? []))
         {
+            var previous = current?.Versions.FirstOrDefault(value => value.Id == blob.Id);
+            if (previous is null)
+                await InsertVersionAsync(blob);
+            else
+                await catalog.Versions.UpdateOneAsync(session, row => row.Id == $"{id}:{Key(blob.Id)}",
+                    Builders<ChildDocument>.Update.Set(row => row.Payload, Write(blob)), cancellationToken: ct);
+        }
+
+        async Task InsertVersionAsync(BlobVersion blob)
+        {
             await catalog.Versions.InsertOneAsync(session,
                 new($"{id}:{Key(blob.Id)}", id, next.Revision, Write(blob), blob.ContentAnchorId is null ? MetadataTransitions.BlobLocationKey(blob) : null),
                 cancellationToken: ct);

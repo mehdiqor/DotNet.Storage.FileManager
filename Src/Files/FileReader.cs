@@ -1,3 +1,4 @@
+using FileManager.Scanning;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using FileManager.Application.DTOs;
@@ -8,7 +9,7 @@ using FileManager.Persistence;
 namespace FileManager.Files;
 
 internal sealed class FileReader(IMetadataStore metadata, IObjectStorage storage, FileAccess access,
-    FileLifecycleOptions options, TimeProvider clock, ILogger<FileReader>? logger = null) : IFileReader
+    FileLifecycleOptions options, TimeProvider clock, ScanState scans, ILogger<FileReader>? logger = null) : IFileReader
 {
     private readonly ILogger<FileReader> _logger = logger ?? NullLogger<FileReader>.Instance;
 
@@ -16,7 +17,7 @@ internal sealed class FileReader(IMetadataStore metadata, IObjectStorage storage
     {
         _logger.LogDebug("Reading metadata for file {FileId}", fileId);
         var file = await FindVisibleAsync(actor, fileId, cancellationToken);
-        return (file ?? throw new FileOperationException(FileError.NotFound)).ToResponse();
+        return await MapAsync(file ?? throw new FileOperationException(FileError.NotFound), cancellationToken);
     }
 
     public async Task<bool> ExistsAsync(FileActor actor, Guid fileId, CancellationToken cancellationToken = default) =>
@@ -32,7 +33,7 @@ internal sealed class FileReader(IMetadataStore metadata, IObjectStorage storage
         foreach (var id in fileIds.Distinct())
         {
             if (await FindVisibleAsync(actor, id, cancellationToken) is { } file)
-                results.Add(file.ToResponse());
+                results.Add(await MapAsync(file, cancellationToken));
         }
 
         return results;
@@ -53,7 +54,7 @@ internal sealed class FileReader(IMetadataStore metadata, IObjectStorage storage
                 !await CanReadAsync(actor, file, cancellationToken))
                 continue;
 
-            results.Add(file.ToResponse());
+            results.Add(await MapAsync(file, cancellationToken));
             if (results.Count == query.Limit)
                 return new(results, file.Id);
         }
@@ -72,7 +73,7 @@ internal sealed class FileReader(IMetadataStore metadata, IObjectStorage storage
         string? range = null, string? ifRange = null, CancellationToken cancellationToken = default)
     {
         _logger.LogDebug("Opening file {FileId} representation {Slot}", fileId, slot);
-        var (file, blob, stored) = await FindAvailableAsync(actor, fileId, slot, cancellationToken);
+        var (file, blob, stored, _) = await FindAvailableAsync(actor, fileId, slot, cancellationToken);
         var part = FileRanges.Parse(range, ifRange, blob.Length);
         var read = await storage.OpenAsync(blob.Key, part, stored, cancellationToken);
         return file.ToDownload(blob, read, part, slot);
@@ -83,7 +84,9 @@ internal sealed class FileReader(IMetadataStore metadata, IObjectStorage storage
     {
         _logger.LogDebug("Checking availability for a link to file {FileId}", fileId);
         var issuedAt = clock.GetUtcNow();
-        var (_, blob, _) = await FindAvailableAsync(actor, fileId, slot, cancellationToken);
+        var (_, blob, _, scan) = await FindAvailableAsync(actor, fileId, slot, cancellationToken);
+        if (scan?.Verdict == ScanVerdict.Unscanned)
+            throw new FileOperationException(FileError.Unavailable);
         if (!storage.SupportsPrivateLinks)
             throw new FileOperationException(FileError.PrivateLinksUnsupported);
         if (lifetime <= TimeSpan.Zero || lifetime > options.MaximumDownloadLinkLifetime)
@@ -93,7 +96,7 @@ internal sealed class FileReader(IMetadataStore metadata, IObjectStorage storage
             cancellationToken: cancellationToken, versionId: blob.VersionId);
     }
 
-    private async Task<(FileSnapshot File, BlobVersion Blob, StoredObject Stored)> FindAvailableAsync(
+    private async Task<(FileSnapshot File, BlobVersion Blob, StoredObject Stored, BlobScan? Scan)> FindAvailableAsync(
         FileActor actor, Guid id, RepresentationSlot slot, CancellationToken ct)
     {
         var file = await FindVisibleAsync(actor, id, ct) ?? throw new FileOperationException(FileError.NotFound);
@@ -102,12 +105,25 @@ internal sealed class FileReader(IMetadataStore metadata, IObjectStorage storage
         if (file.State != FileLifecycle.Available || blob is null || blob.Store != storage.Identity)
             throw new FileOperationException(FileError.Unavailable);
 
+        var scan = await scans.ResolveAsync(blob, ct);
+        if (!FileSnapshotExtensions.CanExpose(scan))
+            throw new FileOperationException(FileError.Unavailable);
+
         var stored = await storage.StatAsync(blob.Key, ct, blob.VersionId);
         if (stored is null || stored.Length != blob.Length ||
             (blob.ETag is { } etag && !string.Equals(etag, stored.ETag, StringComparison.Ordinal)))
             throw new FileOperationException(FileError.Unavailable);
 
-        return (file, blob, stored);
+        return (file, blob, stored, scan);
+    }
+
+    private async Task<FileRes> MapAsync(FileSnapshot file, CancellationToken ct)
+    {
+        var main = file.GetRepresentation(RepresentationSlot.Main);
+        var thumbnail = file.GetRepresentation(RepresentationSlot.Thumbnail);
+        var scan = main is null ? null : await scans.ResolveAsync(main, ct);
+        var thumbnailScan = thumbnail is null ? null : await scans.ResolveAsync(thumbnail, ct);
+        return file.ToResponse(scan, thumbnailScan);
     }
 
     private async Task<FileSnapshot?> FindVisibleAsync(FileActor actor, Guid id, CancellationToken ct)
@@ -124,7 +140,7 @@ internal sealed class FileReader(IMetadataStore metadata, IObjectStorage storage
             if (file.State == FileLifecycle.Available &&
                 file.Versions.Any(blob => (blob.Id == file.ActiveBlobId || blob.Id == file.ThumbnailBlobId) && matches(blob)) &&
                 await CanReadAsync(actor, file, ct))
-                return file.ToResponse();
+                return await MapAsync(file, ct);
         }
 
         return null;

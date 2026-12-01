@@ -18,5 +18,6 @@
     <ProjectReference Include="../Adapters/FileManager.Storage.SeaweedFs/FileManager.Storage.SeaweedFs.csproj" />
     <ProjectReference Include="../Adapters/FileManager.AspNetCore/FileManager.AspNetCore.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.11" />
+    <ProjectReference Include="../Adapters/FileManager.Processing.ClamAv/FileManager.Processing.ClamAv.csproj" />
   </ItemGroup>
 </Project>

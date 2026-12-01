@@ -25,3 +25,7 @@ ClamAV integration, persistent scan jobs, authorization checks, metadata and opt
 ## Dependencies and risks
 
 Depends on 05 and 06. Verify optional notifications through 07 with observation both enabled and disabled.
+
+## Deviations
+
+During an outage, authorized streaming stays available and signed download issuance waits for a definitive verdict. Shared content keeps its verdict and recovery lease on its physical anchor. The SDK gate takes effect immediately on subsequent reads; an existing provider bearer URL follows its provider's expiry or revocation policy. See [the scanning guide](../scanning.md).

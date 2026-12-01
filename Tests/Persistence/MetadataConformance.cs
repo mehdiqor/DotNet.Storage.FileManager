@@ -1,3 +1,4 @@
+using FileManager.Application.DTOs;
 using FileManager.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -164,6 +165,40 @@ internal static class MetadataConformance
         })).ToArray();
         start.SetResult();
         return await Task.WhenAll(tasks);
+    }
+
+    internal static async Task VerifyScanFencingAsync(IServiceProvider services)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<IMetadataStore>();
+        var upload = NewUpload();
+        Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(upload)).Outcome);
+        var blob = NewBlob() with { Scan = new("fixture/v1", ScanVerdict.Unscanned, ScanReason.ScannerUnavailable, Now) };
+        Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(new AttachVerifiedBlob(
+            upload.FileId, Guid.NewGuid(), 1, Now, blob))).Outcome);
+
+        var now = Now.AddMinutes(1);
+        var lease = Guid.NewGuid();
+        Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(new ClaimWork(
+            upload.FileId, Guid.NewGuid(), 2, now, blob.Id, lease, now.AddMinutes(1)))).Outcome);
+        Assert.Equal(MetadataOutcome.Blocked, (await store.ApplyAsync(new RequestDeletion(
+            upload.FileId, Guid.NewGuid(), 3, now, Guid.NewGuid(), now))).Outcome);
+        var renewed = now.AddSeconds(10);
+        Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(new RenewScanLease(
+            upload.FileId, Guid.NewGuid(), 3, renewed, blob.Id, lease, renewed.AddMinutes(1)))).Outcome);
+        var verdict = new BlobScan("fixture/v1", ScanVerdict.Clean, null, renewed);
+        Assert.Equal(MetadataOutcome.Blocked, (await store.ApplyAsync(new RecordScan(
+            upload.FileId, Guid.NewGuid(), 4, renewed, blob.Id, Guid.NewGuid(), verdict, renewed))).Outcome);
+        Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(new RecordScan(
+            upload.FileId, Guid.NewGuid(), 4, renewed, blob.Id, lease, verdict, renewed))).Outcome);
+        var updated = Assert.IsType<FileSnapshot>(await store.FindAsync(upload.FileId));
+        Assert.Equal(verdict, Assert.Single(updated.Versions).Scan);
+        Assert.Empty(updated.Work);
+
+        Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(new RequestDeletion(
+            upload.FileId, Guid.NewGuid(), updated.Revision, renewed, Guid.NewGuid(), renewed))).Outcome);
+        Assert.Equal(MetadataOutcome.Blocked, (await store.ApplyAsync(new RecordScan(
+            upload.FileId, Guid.NewGuid(), updated.Revision + 1, renewed, blob.Id, lease, verdict, renewed))).Outcome);
     }
 
     internal static async Task<FileSnapshot> SeedAvailableAsync(IMetadataStore store)

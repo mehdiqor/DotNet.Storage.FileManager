@@ -2,6 +2,7 @@ using FileManager.Application.Interfaces;
 using FileManager.Persistence;
 using FileManager.Uploads;
 using FileManager.Files;
+using FileManager.Scanning;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -35,6 +36,8 @@ public static class FileManagerRegistration
             services.AddSingleton<UploadValidation>();
             services.AddSingleton<UploadSpool>();
             services.AddScoped<BlobPublisher>();
+            services.AddScoped<ScanCoordinator>();
+            services.AddScoped<ScanState>();
             services.AddScoped<IFileUploads, FileUploads>();
             services.TryAddSingleton<FileLifecycleOptions>();
             services.AddScoped<IFileReader, FileReader>();

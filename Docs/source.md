@@ -81,7 +81,7 @@ Work through the numbered plans in dependency order. Each document includes impl
 5. [Implement object storage and both upload paths](Action_Plans/05-storageUploads-implemented.md)
 6. [Implement reads, access, attachments and deletion](Action_Plans/06-accessAndReferences-implemented.md)
 7. [Expose optional transport-neutral lifecycle events](Action_Plans/07-eventDelivery-implemented.md)
-8. [Implement scanning and outage recovery](Action_Plans/08-scanningAndRecovery-notStarted.md)
+8. [Implement scanning and outage recovery](Action_Plans/08-scanningAndRecovery-implemented.md)
 9. [Implement optimization, cleanup and storage migration](Action_Plans/09-mediaAndOperations-notStarted.md)
 10. [Prove independent adoption and prepare NuGet publication](Action_Plans/10-adoptionAndRelease-notStarted.md)
 

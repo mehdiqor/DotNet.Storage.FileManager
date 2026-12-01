@@ -172,12 +172,33 @@ public sealed class UploadTests
         Assert.Equal(FileLifecycle.Available, file.State);
         var published = file.Versions.Single(blob => blob.Id == file.ActiveBlobId);
 
+        var reader = restarted.ServiceProvider.GetRequiredService<IFileManager>().Files;
+        var link = await reader.GetLinkAsync(Actor, file.Id, TimeSpan.FromSeconds(4));
+        var physical = Assert.IsType<FileSnapshot>(await metadata.FindAsync(published.ContentAnchorId ?? file.Id));
+        var physicalBlob = physical.Versions.Single(blob => blob.Id == physical.ActiveBlobId);
+        var now = DateTimeOffset.UtcNow;
+        Assert.Equal(MetadataOutcome.Applied, (await metadata.ApplyAsync(new QuarantineVerifiedBlob(
+            physical.Id, Guid.NewGuid(), physical.Revision, now, physicalBlob.Id, physicalBlob.Sha256,
+            new("fixture/v1", ScanVerdict.Infected, null, now)))).Outcome);
+        Assert.Equal(FileError.Unavailable, (await Assert.ThrowsAsync<FileOperationException>(() =>
+            reader.OpenAsync(Actor, file.Id))).Code);
+        Assert.Equal(FileError.Unavailable, (await Assert.ThrowsAsync<FileOperationException>(() =>
+            reader.GetLinkAsync(Actor, file.Id, TimeSpan.FromSeconds(4)))).Code);
+
+        using var raw = await client.GetAsync(new UriBuilder(link) { Query = "" }.Uri);
+        Assert.False(raw.IsSuccessStatusCode);
+        using var signed = await client.GetAsync(link);
+        Assert.True(signed.IsSuccessStatusCode);
+        Assert.Equal(new byte[] { 1, 2, 3, 4 }, await signed.Content.ReadAsByteArrayAsync());
+        await Task.Delay(TimeSpan.FromSeconds(5));
+        using var expired = await client.GetAsync(link);
+        Assert.False(expired.IsSuccessStatusCode);
+
         var replacement = await resumed.BeginReplacementAsync(Actor, file.Id,
             new(Guid.NewGuid(), Main: new(MediaType, 4)));
         var target = Assert.Single(replacement.Targets);
         await PutAsync(client, target, [5, 6, 7, 8]);
         await resumed.CompleteAsync(Actor, file.Id, replacement.SessionId, target.Id);
-        var reader = restarted.ServiceProvider.GetRequiredService<IFileManager>().Files;
         Assert.Equal(file.ThumbnailBlobId, (await metadata.FindAsync(file.Id))?.ThumbnailBlobId);
         await using (var range = await reader.OpenAsync(Actor, file.Id, range: "bytes=1-2"))
         {
@@ -185,16 +206,6 @@ public sealed class UploadTests
             await range.Content.CopyToAsync(bytes);
             Assert.Equal(new byte[] { 6, 7 }, bytes.ToArray());
         }
-
-        var link = await storage.SignAsync(published.Key, ObjectLinkAccess.Read, DateTimeOffset.UtcNow.AddSeconds(3));
-        using var raw = await client.GetAsync(new UriBuilder(link) { Query = "" }.Uri);
-        Assert.False(raw.IsSuccessStatusCode);
-        using var signed = await client.GetAsync(link);
-        Assert.True(signed.IsSuccessStatusCode);
-        Assert.Equal(new byte[] { 1, 2, 3, 4 }, await signed.Content.ReadAsByteArrayAsync());
-        await Task.Delay(TimeSpan.FromSeconds(4));
-        using var expired = await client.GetAsync(link);
-        Assert.False(expired.IsSuccessStatusCode);
     }
 
     private static async Task PutAsync(HttpClient client, UploadTargetRes target, byte[] bytes)

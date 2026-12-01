@@ -15,20 +15,25 @@ internal static class FileSnapshotExtensions
             _ => throw new FileOperationException(FileError.InvalidRequest)
         };
 
-        internal FileRes ToResponse()
+        internal FileRes ToResponse(BlobScan? scan, BlobScan? thumbnailScan)
         {
             var main = file.GetRepresentation(RepresentationSlot.Main);
             var thumbnail = file.GetRepresentation(RepresentationSlot.Thumbnail);
             return new(file.Id, file.Upload.Name, file.Upload.Title, file.Upload.Purpose, file.State,
                 file.CreatedAt, file.Revision, main?.ContentType, main?.Length,
-                main?.ToMini(file.Id, file.Upload.Name, RepresentationSlot.Main),
-                thumbnail?.ToMini(file.Id, file.Upload.Name, RepresentationSlot.Thumbnail));
+                CanExpose(scan) ? main?.ToMini(file.Id, file.Upload.Name, RepresentationSlot.Main) : null,
+                CanExpose(thumbnailScan) ? thumbnail?.ToMini(file.Id, file.Upload.Name, RepresentationSlot.Thumbnail) : null,
+                scan?.Verdict ?? ScanVerdict.Disabled, scan?.Reason,
+                thumbnail is null ? null : thumbnailScan?.Verdict ?? ScanVerdict.Disabled);
         }
 
         internal FileDownload ToDownload(
             BlobVersion blob, StorageRead read, ObjectRange? range, RepresentationSlot representation) =>
             new(read, blob.DownloadName(file.Upload.Name, representation), blob.ContentType, blob.Length, range);
     }
+
+    internal static bool CanExpose(BlobScan? scan) =>
+        scan?.Verdict is not (ScanVerdict.Pending or ScanVerdict.Infected) && scan?.Reason != ScanReason.InputLimit;
 }
 
 internal static class BlobVersionExtensions

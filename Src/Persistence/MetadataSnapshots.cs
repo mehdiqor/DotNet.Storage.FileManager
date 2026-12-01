@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using FileManager.Application.DTOs;
 
 namespace FileManager.Persistence;
 
@@ -16,19 +17,22 @@ public sealed record UploadSession(
 /// <summary>A verified, immutable representation of a file.</summary>
 public sealed record BlobVersion(
     Guid Id, string Store, string Key, string Sha256, long Length, string ContentType, DateTimeOffset VerifiedAt,
-    Guid? ContentAnchorId = null, string? ETag = null, string? VersionId = null);
+    Guid? ContentAnchorId = null, string? ETag = null, string? VersionId = null, BlobScan? Scan = null, Guid? PreviousBlobId = null);
+
+/// <summary>Scan outcome for exact immutable bytes and their policy.</summary>
+public sealed record BlobScan(string Policy, ScanVerdict Verdict, ScanReason? Reason, DateTimeOffset CheckedAt);
 
 /// <summary>An opaque host record and slot within the file's owner scope.</summary>
 public sealed record HostReference(string Kind, string RecordId, string Slot);
 
 /// <summary>A lease token fences completion by workers under a previous claim.</summary>
 public sealed record MetadataWork(
-    Guid Id, MetadataWorkKind Kind, DateTimeOffset NotBefore, Guid? LeaseId = null, DateTimeOffset? LeaseUntil = null);
+    Guid Id, MetadataWorkKind Kind, DateTimeOffset NotBefore, Guid? LeaseId = null, DateTimeOffset? LeaseUntil = null, int Attempts = 0);
 
 /// <summary>A transport-neutral event captured with its originating metadata change.</summary>
 public sealed record MetadataEvent(
     Guid Id, string Kind, int SchemaVersion, Guid FileId, Guid? BlobId,
-    DateTimeOffset OccurredAt, string? CorrelationId = null, long Sequence = 0, string? Scope = null, bool? Available = null);
+    DateTimeOffset OccurredAt, string? CorrelationId = null, long Sequence = 0, string? Scope = null, bool? Available = null, ScanVerdict? ScanVerdict = null, ScanReason? ScanReason = null, Guid? ContentId = null);
 
 /// <summary>A consistent snapshot at the specified revision. Children are immutable values.</summary>
 public sealed record FileSnapshot(

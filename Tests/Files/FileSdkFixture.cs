@@ -23,21 +23,22 @@ using Microsoft.Extensions.Options;
 
 namespace FileManager.Tests.Files;
 
-internal sealed class FileSdkFixture(WebApplication host, string path, FixtureClock clock) : IAsyncDisposable
+internal sealed class FileSdkFixture(WebApplication host, string path, FixtureClock clock, bool ownsDatabase) : IAsyncDisposable
 {
     internal static readonly FileActor Alice = new("alice", "project");
     internal static readonly FileActor Bob = new("bob", "other");
     internal IServiceProvider Services => host.Services;
     internal FixtureClock Clock => clock;
 
-    internal static async Task<FileSdkFixture> CreateAsync(Action<FileManagerBuilder>? configure = null, bool captureEvents = false)
+    internal static async Task<FileSdkFixture> CreateAsync(Action<FileManagerBuilder>? configure = null, bool captureEvents = false,
+        string? database = null, FixtureStorage? persistedStorage = null)
     {
-        var path = Path.Combine(Path.GetTempPath(), $"filemanager-access-{Guid.NewGuid():N}.sqlite");
+        var path = database ?? Path.Combine(Path.GetTempPath(), $"filemanager-access-{Guid.NewGuid():N}.sqlite");
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         var clock = new FixtureClock();
         builder.Services.AddSingleton<TimeProvider>(clock);
-        builder.Services.AddSingleton<FixtureStorage>();
+        builder.Services.AddSingleton(persistedStorage ?? new FixtureStorage());
         builder.Services.AddScoped(_ => new SqliteConnection($"Data Source={path};Pooling=false"));
         builder.Services.AddFileManager(files =>
         {
@@ -58,7 +59,7 @@ internal sealed class FileSdkFixture(WebApplication host, string path, FixtureCl
         builder.Services.AddAuthorization();
 
         var app = builder.Build();
-        var fixture = new FileSdkFixture(app, path, clock);
+        var fixture = new FileSdkFixture(app, path, clock, ownsDatabase: database is null);
         try
         {
             app.UseAuthentication();
@@ -96,7 +97,8 @@ internal sealed class FileSdkFixture(WebApplication host, string path, FixtureCl
     public async ValueTask DisposeAsync()
     {
         await host.DisposeAsync();
-        File.Delete(path);
+        if (ownsDatabase)
+            File.Delete(path);
     }
 
     private sealed class Policy : IFileAccessPolicy
@@ -135,11 +137,11 @@ internal sealed class FileSdkFixture(WebApplication host, string path, FixtureCl
 
 internal sealed class FixtureClock : TimeProvider
 {
-    private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private long _ticks = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).UtcTicks;
 
-    public override DateTimeOffset GetUtcNow() => _now;
+    public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref _ticks), TimeSpan.Zero);
 
-    internal void Advance(TimeSpan amount) => _now = _now.Add(amount);
+    internal void Advance(TimeSpan amount) => Interlocked.Add(ref _ticks, amount.Ticks);
 }
 
 internal sealed class FixtureStorage : IObjectStorage

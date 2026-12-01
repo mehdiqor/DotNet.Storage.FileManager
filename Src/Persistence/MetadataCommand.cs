@@ -68,5 +68,17 @@ public sealed record TransferOwnership(
     Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At, string DestinationScope)
     : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
 
+public sealed record RenewScanLease(
+    Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At, Guid BlobId, Guid LeaseId,
+    DateTimeOffset Until) : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record RecordScan(
+    Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At, Guid BlobId, Guid LeaseId,
+    BlobScan Scan, DateTimeOffset RetryAt) : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
 public sealed record RejectUploadTarget(Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At,
     Guid BatchId, Guid TargetId, string ObjectVersion) : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+/// <summary>Records a positive verdict independently verified against the exact physical bytes.</summary>
+public sealed record QuarantineVerifiedBlob(Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At,
+    Guid BlobId, string Sha256, BlobScan Scan) : MetadataCommand(FileId, OperationId, ExpectedRevision, At);

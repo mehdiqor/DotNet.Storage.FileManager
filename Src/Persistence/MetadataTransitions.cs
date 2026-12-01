@@ -1,5 +1,7 @@
+using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text.Json;
+using FileManager.Application.DTOs;
 
 namespace FileManager.Persistence;
 
@@ -98,6 +100,9 @@ public static class MetadataTransitions
             ScheduleWork schedule => Schedule(current, schedule),
             ClaimWork claimWork => Lease(current, claimWork),
             ReleaseWork release => Release(current, release),
+            RenewScanLease renewal => RenewScan(current, renewal),
+            RecordScan scan => CompleteScan(current, scan),
+            QuarantineVerifiedBlob quarantine => Quarantine(current, quarantine),
             _ => null
         };
 
@@ -134,11 +139,14 @@ public static class MetadataTransitions
             (target.DeclaredDigest is { } digest && !digest.Equals(command.Blob.Sha256, StringComparison.OrdinalIgnoreCase)))
             return null;
 
+        var previous = target.Slot == RepresentationSlot.Main ? file.ActiveBlobId : file.ThumbnailBlobId;
+        var blob = command.Blob with { PreviousBlobId = previous };
         var updated = target with { PublishedBlobId = command.Blob.Id, ObjectVersion = command.ObjectVersion };
         return file with
         {
             Uploads = file.Uploads.Replace(batch, batch with { Targets = batch.Targets.Replace(target, updated) }),
-            Versions = file.Versions.Add(command.Blob),
+            Versions = file.Versions.Add(blob),
+            Work = AddScanWork(file, blob, command.At),
             ActiveBlobId = target.Slot == RepresentationSlot.Main ? command.Blob.Id : file.ActiveBlobId,
             ThumbnailBlobId = target.Slot == RepresentationSlot.Thumbnail ? command.Blob.Id : file.ThumbnailBlobId,
             State = target.Slot == RepresentationSlot.Main ? FileLifecycle.Available : file.State
@@ -169,11 +177,72 @@ public static class MetadataTransitions
 
         return file with
         {
-            Versions = file.Versions.Add(blob),
+            Versions = file.Versions.Add(blob with { PreviousBlobId = file.ActiveBlobId }),
+            Work = AddScanWork(file, blob, blob.VerifiedAt),
             ActiveBlobId = blob.Id,
             State = FileLifecycle.Available
         };
     }
+
+    private static ImmutableArray<MetadataWork> AddScanWork(
+        FileSnapshot file, BlobVersion blob, DateTimeOffset at) =>
+        blob.ContentAnchorId is null && blob.Scan?.Verdict is ScanVerdict.Unscanned or ScanVerdict.Pending
+            ? file.Work.Add(new(blob.Id, MetadataWorkKind.Scan, at.AddSeconds(5)))
+            : file.Work;
+
+    private static FileSnapshot? RenewScan(FileSnapshot file, RenewScanLease command)
+    {
+        var work = ActiveScanLease(file, command.BlobId, command.LeaseId, command.At);
+        if (work is null || command.Until <= work.LeaseUntil)
+            return null;
+
+        return file with { Work = file.Work.Replace(work, work with { LeaseUntil = command.Until }) };
+    }
+
+    private static FileSnapshot? CompleteScan(FileSnapshot file, RecordScan command)
+    {
+        var work = ActiveScanLease(file, command.BlobId, command.LeaseId, command.At);
+        var version = file.Versions.FirstOrDefault(blob => blob.Id == command.BlobId);
+        if (work is null || version?.Scan is not { } prior || prior.Policy != command.Scan.Policy ||
+            prior.Verdict is not (ScanVerdict.Unscanned or ScanVerdict.Pending))
+            return null;
+
+        var pending = command.Scan.Verdict == ScanVerdict.Unscanned;
+        return file with
+        {
+            Versions = file.Versions.Replace(version, version with { Scan = command.Scan }),
+            Work = pending
+                ? file.Work.Replace(work, work with
+                {
+                    LeaseId = null, LeaseUntil = null, NotBefore = command.RetryAt, Attempts = work.Attempts + 1
+                })
+                : file.Work.Remove(work)
+        };
+    }
+
+    private static FileSnapshot? Quarantine(FileSnapshot file, QuarantineVerifiedBlob command)
+    {
+        if (file.State is not (FileLifecycle.Pending or FileLifecycle.Available))
+            return null;
+
+        var version = file.Versions.FirstOrDefault(blob => blob.Id == command.BlobId && blob.ContentAnchorId is null);
+        if (version is null || !string.Equals(version.Sha256, command.Sha256, StringComparison.OrdinalIgnoreCase) ||
+            version.Scan?.Verdict == ScanVerdict.Infected ||
+            (version.Scan is { } prior && prior.Policy != command.Scan.Policy))
+            return null;
+
+        return file with
+        {
+            Versions = file.Versions.Replace(version, version with { Scan = command.Scan }),
+            Work = file.Work.RemoveAll(work => work.Kind == MetadataWorkKind.Scan && work.Id == version.Id)
+        };
+    }
+
+    private static MetadataWork? ActiveScanLease(FileSnapshot file, Guid blobId, Guid lease, DateTimeOffset at) =>
+        file.State is FileLifecycle.Available or FileLifecycle.Pending
+            ? file.Work.FirstOrDefault(work => work.Kind == MetadataWorkKind.Scan && work.Id == blobId &&
+                work.LeaseId == lease && work.LeaseUntil > at)
+            : null;
 
     private static FileSnapshot? RequestDelete(FileSnapshot file, RequestDeletion command)
     {
@@ -245,6 +314,9 @@ public static class MetadataTransitions
         if (!command.Completed)
             return file with { Work = file.Work.Replace(work, work with { LeaseId = null, LeaseUntil = null }) };
 
+        if (work.Kind == MetadataWorkKind.Scan && file.Versions.Any(blob => blob.Id == work.Id && blob.Scan is not null))
+            return null;
+
         if (work.Kind == MetadataWorkKind.Cleanup)
             return file with { State = FileLifecycle.Deleted, ActiveBlobId = null, ThumbnailBlobId = null, Work = [] };
 
@@ -310,6 +382,15 @@ public static class MetadataTransitions
                 break;
             case RequestDeletion delete when delete.WorkId == Guid.Empty ||
                 delete.NotBefore.Offset != TimeSpan.Zero || delete.NotBefore < delete.At:
+            case QuarantineVerifiedBlob verified when verified.BlobId == Guid.Empty ||
+                string.IsNullOrWhiteSpace(verified.Scan.Policy) || verified.Scan.Verdict != ScanVerdict.Infected ||
+                verified.Scan.CheckedAt.Offset != TimeSpan.Zero || verified.Scan.CheckedAt > verified.At:
+            case RecordScan scan when scan.BlobId == Guid.Empty || scan.LeaseId == Guid.Empty ||
+                scan.Scan.Verdict is not (ScanVerdict.Unscanned or ScanVerdict.Clean or ScanVerdict.Infected) ||
+                scan.Scan.CheckedAt.Offset != TimeSpan.Zero || scan.Scan.CheckedAt > scan.At ||
+                scan.RetryAt.Offset != TimeSpan.Zero || scan.RetryAt < scan.At:
+            case RenewScanLease renew when renew.BlobId == Guid.Empty || renew.LeaseId == Guid.Empty ||
+                renew.Until.Offset != TimeSpan.Zero || renew.Until <= renew.At:
             case ScheduleWork schedule when schedule.WorkId == Guid.Empty ||
                 !Enum.IsDefined(schedule.Kind) || schedule.NotBefore.Offset != TimeSpan.Zero:
             case ClaimWork lease when lease.WorkId == Guid.Empty || lease.LeaseId == Guid.Empty ||
@@ -342,6 +423,10 @@ public static class MetadataTransitions
         ArgumentException.ThrowIfNullOrWhiteSpace(blob.Store);
         ArgumentException.ThrowIfNullOrWhiteSpace(blob.Key);
         ArgumentException.ThrowIfNullOrWhiteSpace(blob.ContentType);
+
+        if (blob.Scan is { } scan && (string.IsNullOrWhiteSpace(scan.Policy) ||
+            scan.CheckedAt.Offset != TimeSpan.Zero || scan.CheckedAt > at || !Enum.IsDefined(scan.Verdict)))
+            throw new ArgumentException("Invalid representation scan metadata.", nameof(blob));
 
         if (blob.Id == Guid.Empty || blob.Length < 0 || blob.VerifiedAt.Offset != TimeSpan.Zero ||
             blob.VerifiedAt > at || blob.Sha256.Length != 64 || !blob.Sha256.All(Uri.IsHexDigit))

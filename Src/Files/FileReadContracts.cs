@@ -6,7 +6,8 @@ namespace FileManager.Files;
 public sealed record FileMiniRes(Guid Id, string Url, string Name);
 
 public sealed record FileRes(Guid Id, string Name, string? Title, string Purpose, FileLifecycle Status,
-    DateTimeOffset CreatedAt, long Revision, string? MediaType, long? Length, FileMiniRes? Content, FileMiniRes? Thumbnail);
+    DateTimeOffset CreatedAt, long Revision, string? MediaType, long? Length, FileMiniRes? Content, FileMiniRes? Thumbnail,
+    ScanVerdict Scan = ScanVerdict.Disabled, ScanReason? ScanReason = null, ScanVerdict? ThumbnailScan = null);
 
 public sealed record FileQuery(Guid? After = null, int Limit = 100, FileLifecycle? Status = null,
     HostReference? LinkedTo = null, FileEntity? Entity = null);

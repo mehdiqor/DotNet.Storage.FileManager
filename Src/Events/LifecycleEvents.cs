@@ -1,4 +1,5 @@
 using FileManager.Persistence;
+using FileManager.Application.DTOs;
 
 namespace FileManager.Events;
 
@@ -10,11 +11,15 @@ public static class LifecycleEvents
         if (command.Event is { } supplied)
             return supplied with { Sequence = next.Revision };
 
-        if (next.Upload.IsContentAnchor)
+        if (next.Upload.IsContentAnchor && command is not (RecordScan or QuarantineVerifiedBlob))
             return null;
 
         var kind = command switch
         {
+            QuarantineVerifiedBlob => "RepresentationQuarantined",
+            RecordScan { Scan.Verdict: ScanVerdict.Infected } => "RepresentationQuarantined",
+            RecordScan { Scan.Verdict: ScanVerdict.Clean } => "RepresentationScanned",
+            RecordScan { Scan.Verdict: ScanVerdict.Unscanned } => null,
             RejectUploadTarget => "UploadRejected",
             ClaimUpload => "UploadStarted",
             BeginUploadBatch => "UploadStarted",
@@ -33,7 +38,17 @@ public static class LifecycleEvents
             return null;
 
         var available = command is PublishUploadTarget && next.State == FileLifecycle.Available;
-        return new(command.OperationId, kind, 1, next.Id, MetadataTransitions.NewBlob(command)?.Id ?? next.ActiveBlobId,
-            command.At, Sequence: next.Revision, Scope: next.Upload.OwnerScope, Available: available ? true : null);
+        var blob = MetadataTransitions.NewBlob(command);
+        var (checkedBlob, verdict) = command switch
+        {
+            RecordScan scan => (scan.BlobId, scan.Scan),
+            QuarantineVerifiedBlob positive => (positive.BlobId, positive.Scan),
+            _ => (blob?.Id, blob?.Scan)
+        };
+
+        return new(command.OperationId, kind, 1, next.Id, checkedBlob ?? next.ActiveBlobId,
+            command.At, Sequence: next.Revision, Scope: next.Upload.IsContentAnchor ? null : next.Upload.OwnerScope,
+            Available: verdict?.Verdict == ScanVerdict.Infected ? false : available ? true : null,
+            ScanVerdict: verdict?.Verdict, ScanReason: verdict?.Reason, ContentId: blob?.ContentAnchorId ?? checkedBlob);
     }
 }

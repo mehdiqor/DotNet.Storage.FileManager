@@ -128,6 +128,7 @@ public sealed class RelationalProviderTests(ITestOutputHelper output)
             await MetadataConformance.VerifyVersioningAsync(current);
             await MetadataConformance.VerifyCleanupRaceAsync(current);
             await MetadataConformance.VerifyPaginationAsync(current);
+            await MetadataConformance.VerifyScanFencingAsync(current);
             await VerifyOrdinalClaimsAsync(current);
 
             var hostServices = new ServiceCollection().AddScoped<DbConnection>(_ => createConnection());

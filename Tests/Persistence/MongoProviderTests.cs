@@ -31,6 +31,7 @@ public sealed class MongoProviderTests
                 await MetadataConformance.VerifyVersioningAsync(first);
                 await MetadataConformance.VerifyCleanupRaceAsync(first);
                 await MetadataConformance.VerifyPaginationAsync(first);
+                await MetadataConformance.VerifyScanFencingAsync(first);
                 await using var scope = first.CreateAsyncScope();
                 original = await MetadataConformance.SeedAvailableAsync(scope.ServiceProvider.GetRequiredService<IMetadataStore>());
             }

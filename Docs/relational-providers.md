@@ -25,7 +25,7 @@ Choose `UseSqlServer`, `UseMySql`, `UsePostgreSql` or `UseSqlite` by engine. Cha
 
 Resolve `IRelationalMetadataMigrator` in a deployment scope and call `await migrator.MigrateAsync(cancellationToken: ct)`. A host can expose that call under a deployment command such as `dotnet run --project YourHost -- migrate-filemanager`. Back up the database, review the [migration definitions](../Adapters/FileManager.Persistence.Relational/RelationalMetadataMigrator.cs) and use one migration process at a time. Grant DDL privileges to the deployment identity. Regular SDK operations only require table read and write access. For SQLite use the SQLite backup API or take the backup with the database closed.
 
-Version 1 creates the catalog, upload uniqueness, blob location and digest records, and the replay journal. Immutable versions, references and work leases are stored in the file snapshot under the same CAS revision. Version 2 adds committed-event capture and upgrades populated version 1 catalogs in place. Migrations are forward-only and repeatable. Events captured during a previous successful operation are never regenerated on replay. The legacy EF `FileMetadata` table has a separate schema and remains an adoption concern under plan 10.
+Version 1 creates the catalog, upload uniqueness, blob location and digest records, and the replay journal. Immutable versions, references and work leases are stored in the file snapshot under the same CAS revision. Version 2 adds committed-event capture and upgrades populated version 1 catalogs in place. Migrations are forward-only and repeatable. Events captured during a previous successful operation are never regenerated on replay.
 
 ## Host transaction
 

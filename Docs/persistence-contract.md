@@ -1,6 +1,6 @@
 # Metadata adapter contract
 
-`AddFileManager(files => ...)` selects exactly one scoped metadata provider and one independent object store per service collection. A third party can implement `IMetadataStore` and register it with `files.UseMetadata<T>()`. Constructors can resolve existing host clients. Storage packages expose their own `Use...` methods. Configure optional event capture on the metadata adapter. The SDK registers no delivery worker through this method. The compatibility facade remains available with its separate registration.
+`AddFileManager(files => ...)` selects exactly one scoped metadata provider and one independent object store per service collection. A third party can implement `IMetadataStore` and register it with `files.UseMetadata<T>()`. Constructors can resolve existing host clients. Storage packages expose their own `Use...` methods. Configure optional event capture on the metadata adapter. The SDK registers no delivery worker through this method.
 
 ## Atomicity and replay
 

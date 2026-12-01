@@ -1,0 +1,68 @@
+using FileManager.Application.Interfaces;
+using FileManager.Persistence;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FileManager;
+
+/// <summary>Configures a provider-neutral metadata store and an independent object store.</summary>
+public static class FileManagerRegistration
+{
+    /// <summary>Registers one metadata store and one object store in the supplied service collection.</summary>
+    public static IServiceCollection AddFileManager(
+        this IServiceCollection services, Action<FileManagerBuilder> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(FileManagerBuilder)))
+            throw new InvalidOperationException("FileManager is already configured for this service collection.");
+
+        var builder = new FileManagerBuilder(services);
+        var originalServices = services.ToArray();
+
+        try
+        {
+            configure(builder);
+            RequireOne<IMetadataStore>(services, "Choose one metadata provider or register one IMetadataStore.");
+            RequireOne<IObjectStorage>(services, "Choose one object storage provider or register one IObjectStorage.");
+            services.AddSingleton(builder);
+        }
+        catch
+        {
+            services.Clear();
+            foreach (var descriptor in originalServices)
+                services.Add(descriptor);
+            throw;
+        }
+
+        return services;
+    }
+
+    private static void RequireOne<T>(IServiceCollection services, string message)
+    {
+        if (services.Count(descriptor => descriptor.ServiceType == typeof(T) && !descriptor.IsKeyedService) != 1)
+            throw new InvalidOperationException(message);
+    }
+}
+
+/// <summary>Registration surface for first-party and third-party adapters.</summary>
+public sealed class FileManagerBuilder
+{
+    internal FileManagerBuilder(IServiceCollection services) => Services = services;
+
+    public IServiceCollection Services { get; }
+
+    /// <summary>Registers a scoped metadata provider. Its constructor can reuse host-owned services.</summary>
+    public FileManagerBuilder UseMetadata<T>() where T : class, IMetadataStore
+    {
+        Services.AddScoped<IMetadataStore, T>();
+        return this;
+    }
+
+    /// <summary>Registers a scoped object storage provider.</summary>
+    public FileManagerBuilder UseStorage<T>() where T : class, IObjectStorage
+    {
+        Services.AddScoped<IObjectStorage, T>();
+        return this;
+    }
+}

@@ -18,4 +18,11 @@ public static class S3Registration
 
         return services;
     }
+
+    /// <summary>Selects S3 independently of the metadata and event configuration.</summary>
+    public static FileManagerBuilder UseS3(this FileManagerBuilder builder, IConfiguration configuration)
+    {
+        builder.Services.AddFileManagerS3(configuration);
+        return builder;
+    }
 }

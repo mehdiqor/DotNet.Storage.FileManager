@@ -1,0 +1,155 @@
+using FileManager.Persistence;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace FileManager.Tests.Persistence;
+
+internal static class MetadataConformance
+{
+    internal static readonly DateTimeOffset Now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    internal static ClaimUpload NewUpload() => new(Guid.NewGuid(), Guid.NewGuid(), Now,
+        new(Guid.NewGuid().ToString("N"), "upload", "fixture", "example.bin", Now.AddHours(1)));
+
+    internal static BlobVersion NewBlob() => new(Guid.NewGuid(), "test", Guid.NewGuid().ToString("N"),
+        new string('A', 64), 100, "application/octet-stream", Now);
+
+    internal static async Task VerifyVersioningAsync(IServiceProvider services)
+    {
+        await using var first = services.CreateAsyncScope();
+        await using var second = services.CreateAsyncScope();
+        var store = first.ServiceProvider.GetRequiredService<IMetadataStore>();
+        var competingStore = second.ServiceProvider.GetRequiredService<IMetadataStore>();
+
+        var upload = NewUpload();
+        var otherClaim = upload with { FileId = Guid.NewGuid(), OperationId = Guid.NewGuid() };
+        var claims = await Task.WhenAll(store.ApplyAsync(upload), competingStore.ApplyAsync(otherClaim));
+        Assert.Single(claims, result => result.Outcome == MetadataOutcome.Applied);
+        Assert.Single(claims, result => result.Outcome == MetadataOutcome.Conflict);
+
+        var winner = claims.Single(result => result.Outcome == MetadataOutcome.Applied);
+        var original = winner.FileId == upload.FileId ? upload : otherClaim;
+        var found = Assert.IsType<FileSnapshot>(await store.FindUploadAsync(
+            upload.Session.OwnerScope, upload.Session.IdempotencyKey));
+        Assert.Equal(winner.FileId, found.Id);
+        Assert.Null(await store.FindUploadAsync(upload.Session.OwnerScope, "UPLOAD"));
+
+        var attach = new AttachVerifiedBlob(found.Id, Guid.NewGuid(), found.Revision, Now, NewBlob());
+        var attached = await store.ApplyAsync(attach);
+        Assert.Equal(MetadataOutcome.Applied, attached.Outcome);
+
+        var replace = new SwitchRepresentation(found.Id, Guid.NewGuid(), 2, Now, NewBlob());
+        var refToRecord = new HostReference("test", "record", "primary");
+        var add = new AddReference(found.Id, Guid.NewGuid(), 2, Now, refToRecord);
+        var writes = await Task.WhenAll(store.ApplyAsync(replace), competingStore.ApplyAsync(add));
+        Assert.Single(writes, result => result.Outcome == MetadataOutcome.Applied);
+        Assert.Single(writes, result => result.Outcome == MetadataOutcome.Conflict);
+
+        Assert.Equal(new MetadataResult(MetadataOutcome.Replayed, found.Id, 1), await competingStore.ApplyAsync(original));
+        Assert.Equal(attached with { Outcome = MetadataOutcome.Replayed }, await competingStore.ApplyAsync(attach));
+        Assert.Equal(MetadataOutcome.Conflict, (await competingStore.ApplyAsync(attach with { Blob = NewBlob() })).Outcome);
+
+        var current = Assert.IsType<FileSnapshot>(await competingStore.FindAsync(found.Id));
+        Assert.Equal(3, current.Revision);
+        if (writes[0].Outcome == MetadataOutcome.Applied)
+        {
+            Assert.Equal(2, current.Versions.Length);
+            Assert.Equal(replace.Blob.Id, current.ActiveBlobId);
+        }
+        else
+        {
+            Assert.Equal(attach.Blob.Id, current.ActiveBlobId);
+            Assert.Equal(refToRecord, Assert.Single(current.References));
+        }
+    }
+
+    internal static async Task VerifyCleanupRaceAsync(IServiceProvider services)
+    {
+        await using var first = services.CreateAsyncScope();
+        await using var second = services.CreateAsyncScope();
+        var store = first.ServiceProvider.GetRequiredService<IMetadataStore>();
+        var competingStore = second.ServiceProvider.GetRequiredService<IMetadataStore>();
+
+        var file = await SeedAvailableAsync(store);
+        var workId = Guid.NewGuid();
+        var leaseId = Guid.NewGuid();
+        var scheduled = await store.ApplyAsync(new ScheduleWork(file.Id, Guid.NewGuid(), file.Revision, Now,
+            workId, MetadataWorkKind.Cleanup, Now));
+        Assert.Equal(MetadataOutcome.Applied, scheduled.Outcome);
+
+        var reference = new HostReference("test", "record", "primary");
+        var add = new AddReference(file.Id, Guid.NewGuid(), 3, Now, reference);
+        var claim = new ClaimWork(file.Id, Guid.NewGuid(), 3, Now, workId, leaseId, Now.AddMinutes(1));
+
+        var results = await Task.WhenAll(store.ApplyAsync(add), competingStore.ApplyAsync(claim));
+        Assert.Single(results, result => result.Outcome == MetadataOutcome.Applied);
+
+        if (results[0].Outcome == MetadataOutcome.Applied)
+        {
+            Assert.Equal(MetadataOutcome.Blocked,
+                (await store.ApplyAsync(claim with { ExpectedRevision = 4, OperationId = Guid.NewGuid() })).Outcome);
+            Assert.Equal(MetadataOutcome.Applied,
+                (await store.ApplyAsync(new RemoveReference(file.Id, Guid.NewGuid(), 4, Now, reference))).Outcome);
+            Assert.Equal(MetadataOutcome.Applied,
+                (await store.ApplyAsync(claim with { ExpectedRevision = 5, OperationId = Guid.NewGuid() })).Outcome);
+        }
+
+        var deleting = Assert.IsType<FileSnapshot>(await store.FindAsync(file.Id));
+        Assert.Equal(FileLifecycle.Deleting, deleting.State);
+        Assert.Empty(deleting.References);
+        Assert.Equal(MetadataOutcome.Blocked, (await store.ApplyAsync(add with
+        {
+            ExpectedRevision = deleting.Revision, OperationId = Guid.NewGuid()
+        })).Outcome);
+
+        var later = Now.AddMinutes(2);
+        var stale = new ReleaseWork(file.Id, Guid.NewGuid(), deleting.Revision, later, workId, leaseId, true);
+        Assert.Equal(MetadataOutcome.Blocked, (await store.ApplyAsync(stale)).Outcome);
+
+        var newLease = Guid.NewGuid();
+        Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(new ClaimWork(
+            file.Id, Guid.NewGuid(), deleting.Revision, later, workId, newLease, later.AddMinutes(1)))).Outcome);
+        Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(new ReleaseWork(
+            file.Id, Guid.NewGuid(), deleting.Revision + 1, later, workId, newLease, true))).Outcome);
+
+        var deleted = Assert.IsType<FileSnapshot>(await store.FindAsync(file.Id));
+        Assert.Equal(FileLifecycle.Deleted, deleted.State);
+        Assert.Empty(deleted.Work);
+        Assert.Null(deleted.ActiveBlobId);
+    }
+
+    internal static async Task VerifyPaginationAsync(IServiceProvider services)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<IMetadataStore>();
+        var files = new[] { NewUpload(), NewUpload(), NewUpload() };
+        foreach (var file in files)
+            Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(file)).Outcome);
+
+        var observed = new List<Guid>();
+        Guid? cursor = null;
+        while (true)
+        {
+            var page = await store.ListAsync(cursor, 1);
+            if (page.Count == 0)
+                break;
+
+            var fileId = Assert.Single(page).Id;
+            Assert.DoesNotContain(fileId, observed);
+            observed.Add(fileId);
+            cursor = fileId;
+        }
+
+        Assert.Equal(observed.Order(), observed);
+        Assert.All(files, file => Assert.Contains(file.FileId, observed));
+    }
+
+    internal static async Task<FileSnapshot> SeedAvailableAsync(IMetadataStore store)
+    {
+        var upload = NewUpload();
+        Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(upload)).Outcome);
+        Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(new AttachVerifiedBlob(
+            upload.FileId, Guid.NewGuid(), 1, Now, NewBlob()))).Outcome);
+        return Assert.IsType<FileSnapshot>(await store.FindAsync(upload.FileId));
+    }
+}

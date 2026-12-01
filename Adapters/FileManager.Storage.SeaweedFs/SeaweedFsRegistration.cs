@@ -19,4 +19,11 @@ public static class SeaweedFsRegistration
 
         return services;
     }
+
+    /// <summary>Selects SeaweedFs independently of the metadata and event configuration.</summary>
+    public static FileManagerBuilder UseSeaweedFs(this FileManagerBuilder builder, IConfiguration configuration)
+    {
+        builder.Services.AddFileManagerSeaweedFs(configuration);
+        return builder;
+    }
 }

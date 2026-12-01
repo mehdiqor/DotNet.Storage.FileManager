@@ -18,4 +18,11 @@ public static class MinIoRegistration
 
         return services;
     }
+
+    /// <summary>Selects MinIo independently of the metadata and event configuration.</summary>
+    public static FileManagerBuilder UseMinIo(this FileManagerBuilder builder, IConfiguration configuration)
+    {
+        builder.Services.AddFileManagerMinIo(configuration);
+        return builder;
+    }
 }

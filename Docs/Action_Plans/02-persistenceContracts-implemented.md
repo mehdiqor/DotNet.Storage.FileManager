@@ -26,3 +26,7 @@ Core persistence ports, registration extensions, options, provider conformance s
 ## Dependencies and risks
 
 Depends on 01. Isolate native transaction types in provider extensions. Do not promise atomic writes across independent databases.
+
+## Deviations
+
+The portable transition rules and reusable conformance checks run against an independent, in-memory snapshot adapter. The relational adapters execute the same checks in plan 03, and durable MongoDB verification belongs to plan 04. Native transaction entry points belong to those adapter packages. See [the persistence contract](../persistence-contract.md).

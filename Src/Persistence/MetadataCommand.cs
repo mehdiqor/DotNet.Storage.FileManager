@@ -1,0 +1,45 @@
+namespace FileManager.Persistence;
+
+/// <summary>
+/// One atomic intent. Use a new operation ID for a changed intent and replay the identical intent
+/// after an ambiguous commit. Revision zero is reserved for a new upload.
+/// </summary>
+public abstract record MetadataCommand(Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At)
+{
+    /// <summary>Optional committed event. Capture depends on store configuration.</summary>
+    public MetadataEvent? Event { get; init; }
+}
+
+public sealed record ClaimUpload(Guid FileId, Guid OperationId, DateTimeOffset At, UploadSession Session)
+    : MetadataCommand(FileId, OperationId, 0, At);
+
+public sealed record AttachVerifiedBlob(
+    Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At, BlobVersion Blob)
+    : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record AddReference(
+    Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At, HostReference Reference)
+    : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record RemoveReference(
+    Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At, HostReference Reference)
+    : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record SwitchRepresentation(
+    Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At, BlobVersion Blob)
+    : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record ScheduleWork(
+    Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At,
+    Guid WorkId, MetadataWorkKind Kind, DateTimeOffset NotBefore)
+    : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record ClaimWork(
+    Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At,
+    Guid WorkId, Guid LeaseId, DateTimeOffset LeaseUntil)
+    : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record ReleaseWork(
+    Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At,
+    Guid WorkId, Guid LeaseId, bool Completed)
+    : MetadataCommand(FileId, OperationId, ExpectedRevision, At);

@@ -1,6 +1,7 @@
 using FileManager.Application.Interfaces;
 using FileManager.Persistence;
 using FileManager.Uploads;
+using FileManager.Files;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -35,6 +36,12 @@ public static class FileManagerRegistration
             services.AddSingleton<UploadSpool>();
             services.AddScoped<BlobPublisher>();
             services.AddScoped<IFileUploads, FileUploads>();
+            services.TryAddSingleton<FileLifecycleOptions>();
+            services.AddScoped<IFileReader, FileReader>();
+            services.AddScoped<IFileReferences, FileReferences>();
+            services.AddScoped<FileCleanup>();
+            services.AddScoped<IFileMaintenance, FileMaintenance>();
+            services.AddScoped<IFileManager, FileManagerFacade>();
             services.AddSingleton(builder);
         }
         catch
@@ -71,6 +78,21 @@ public sealed class FileManagerBuilder
         if (options.SessionLifetime <= TimeSpan.Zero || options.SessionLifetime > TimeSpan.FromDays(7) ||
             options.SpoolQuotaBytes <= 0 || string.IsNullOrWhiteSpace(options.SpoolDirectory))
             throw new ArgumentException("Configure a positive upload quota and a session lifetime of at most seven days.", nameof(configure));
+        Services.AddSingleton(options);
+        return this;
+    }
+
+    /// <summary>Configures link lifetime and grace-period cleanup.</summary>
+    public FileManagerBuilder ConfigureLifecycle(Action<FileLifecycleOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var options = new FileLifecycleOptions();
+        configure(options);
+        if (options.MaximumDownloadLinkLifetime <= TimeSpan.Zero ||
+            options.MaximumDownloadLinkLifetime > TimeSpan.FromDays(7) ||
+            options.CleanupGracePeriod < options.MaximumDownloadLinkLifetime || options.CleanupLease <= TimeSpan.Zero)
+            throw new ArgumentException("Cleanup grace must cover the maximum download link lifetime and use a positive lease.", nameof(configure));
+
         Services.AddSingleton(options);
         return this;
     }

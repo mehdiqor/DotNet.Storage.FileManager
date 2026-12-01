@@ -16,5 +16,7 @@
     <ProjectReference Include="../Adapters/FileManager.Persistence.MongoDb/FileManager.Persistence.MongoDb.csproj" />
     <ProjectReference Include="../Adapters/FileManager.Storage.MinIo/FileManager.Storage.MinIo.csproj" />
     <ProjectReference Include="../Adapters/FileManager.Storage.SeaweedFs/FileManager.Storage.SeaweedFs.csproj" />
+    <ProjectReference Include="../Adapters/FileManager.AspNetCore/FileManager.AspNetCore.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.11" />
   </ItemGroup>
 </Project>

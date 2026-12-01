@@ -76,11 +76,14 @@ public sealed class S3Service : IObjectStorage, IDisposable
         }
     }
 
-    public async Task<StoredObject?> StatAsync(string key, CancellationToken cancellationToken = default)
+    public async Task<StoredObject?> StatAsync(string key, CancellationToken cancellationToken = default, string? versionId = null)
     {
         try
         {
-            var result = await _client.GetObjectMetadataAsync(Bucket, key, cancellationToken);
+            var result = await _client.GetObjectMetadataAsync(new GetObjectMetadataRequest
+            {
+                BucketName = Bucket, Key = key, VersionId = versionId
+            }, cancellationToken);
             return new(result.ContentLength, result.ETag, result.VersionId, result.Headers.ContentType);
         }
         catch (AmazonS3Exception exception) when (exception.StatusCode == HttpStatusCode.NotFound)
@@ -129,7 +132,9 @@ public sealed class S3Service : IObjectStorage, IDisposable
         }
 
         if ((range is { } part && (response.HttpStatusCode != HttpStatusCode.PartialContent ||
-                                   response.ContentLength != part.Length)) ||
+                                   response.ContentLength != part.Length ||
+                                   (expected is { } total && !string.Equals(response.ContentRange,
+                                       $"bytes {part.Start}-{part.End}/{total.Length}", StringComparison.Ordinal)))) ||
             (range is null && expected is { } source && response.ContentLength != source.Length))
         {
             response.Dispose();
@@ -184,7 +189,7 @@ public sealed class S3Service : IObjectStorage, IDisposable
     }
 
     public async Task<Uri> SignAsync(string key, ObjectLinkAccess access, DateTimeOffset expiresAt,
-        string? mediaType = null, CancellationToken cancellationToken = default)
+        string? mediaType = null, CancellationToken cancellationToken = default, string? versionId = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var now = DateTimeOffset.UtcNow;
@@ -200,9 +205,18 @@ public sealed class S3Service : IObjectStorage, IDisposable
                 ? Protocol.HTTP
                 : Protocol.HTTPS,
             Expires = expiresAt.UtcDateTime,
+            VersionId = versionId,
             ContentType = mediaType
         });
         return new Uri(url);
+    }
+
+    public async Task DeleteVersionAsync(string key, string versionId, CancellationToken cancellationToken = default)
+    {
+        await _client.DeleteObjectAsync(new DeleteObjectRequest
+        {
+            BucketName = Bucket, Key = key, VersionId = versionId
+        }, cancellationToken);
     }
 
     public void Dispose() => _client.Dispose();

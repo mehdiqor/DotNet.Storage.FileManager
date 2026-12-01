@@ -2,7 +2,7 @@
 
 Install `FileManager.Persistence.MongoDb` and your chosen storage adapter. Register the existing singleton `IMongoClient` with `files.UseMongoDb(client, databaseName)` or pass a resolver for the host's DI registration. The MongoDB adapter uses MongoDB.Driver 3.14.1 and has no EF Core dependency.
 
-Resolve `IMongoMetadataMigrator` in a deployment scope and call `MigrateAsync` before serving file operations. Repeat that call to reconcile indexes on an existing catalog. File snapshots, immutable versions, references, work, committed events, and the operation journal use separate collections. The first schema version creates stable unique keys and indexes on populated collections. This is a new catalog with no earlier data format requiring backfill.
+Resolve `IMongoMetadataMigrator` in a deployment scope and call `MigrateAsync` before serving file operations. Quiesce catalog writers and repeat that call to reconcile indexes on an existing catalog. File snapshots, immutable versions, references, work, committed events, and the operation journal use separate collections. Schema version 2 backfills the owner-scope cursor key in bounded batches. Restarting migration resumes rows with a missing key.
 
 Run on MongoDB 5.0 or later with sessions and transactions. The test matrix covers MongoDB 8.0.38 on a real single-member replica set and rejection on a standalone server. The adapter checks topology with `hello` before starting an atomic workflow. For a local fixture, start MongoDB with `mongod --replSet fm --bind_ip_all`, initialize it with `rs.initiate()`, and connect using `replicaSet=fm`. When Docker forwards a single development endpoint, add `directConnection=true` to that fixture's URI.
 

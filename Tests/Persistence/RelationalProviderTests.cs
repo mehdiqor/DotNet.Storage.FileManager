@@ -119,6 +119,7 @@ public sealed class RelationalProviderTests(ITestOutputHelper output)
                 var upgraded = Assert.IsType<FileSnapshot>(await store.FindAsync(original.FileId));
                 Assert.Equal(original.Session, upgraded.Upload);
                 Assert.Equal(legacyReference, Assert.Single(upgraded.References));
+                Assert.Equal(upgraded.Id, Assert.Single(await store.ListScopeAsync(original.Session.OwnerScope, null, 2)).Id);
                 Assert.Equal(blob, Assert.Single(upgraded.Versions));
                 Assert.Equal(3, upgraded.Revision);
                 Assert.Equal(MetadataOutcome.Replayed, (await store.ApplyAsync(original)).Outcome);
@@ -151,7 +152,7 @@ public sealed class RelationalProviderTests(ITestOutputHelper output)
             await db.OpenAsync();
             foreach (var catalog in new[] { qualifiedPrefix, $"{qualifiedPrefix}_new" })
             {
-                foreach (var table in new[] { "host", "events", "blobs", "operations", "files", "migrations" })
+                foreach (var table in new[] { "host", "events", "blobs", "operations", "scopes", "files", "migrations" })
                 {
                     await ExecuteAsync(db, null, $"DROP TABLE IF EXISTS {catalog}_{table}");
                 }

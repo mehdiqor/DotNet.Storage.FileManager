@@ -25,6 +25,9 @@ public interface IMetadataStore
 {
     MetadataCapabilities Capabilities { get; }
 
+    /// <summary>True when this instance is explicitly enlisted in a host transaction.</summary>
+    bool IsEnlisted => false;
+
     /// <summary>Loads a consistent snapshot, including a retained tombstone if one exists.</summary>
     Task<FileSnapshot?> FindAsync(Guid fileId, CancellationToken cancellationToken = default);
 
@@ -38,6 +41,34 @@ public interface IMetadataStore
     /// </summary>
     Task<IReadOnlyList<FileSnapshot>> ListAsync(
         Guid? after, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns an ordinal cursor page restricted to one owner scope.</summary>
+    async Task<IReadOnlyList<FileSnapshot>> ListScopeAsync(string ownerScope, Guid? after, int limit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerScope);
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 1000);
+        const int scanSize = 100;
+        var matching = new List<FileSnapshot>(limit);
+
+        while (true)
+        {
+            var page = await ListAsync(after, scanSize, cancellationToken);
+            foreach (var file in page)
+            {
+                if (file.Upload.OwnerScope == ownerScope)
+                    matching.Add(file);
+                if (matching.Count == limit)
+                    return matching;
+            }
+
+            if (page.Count < scanSize)
+                return matching;
+
+            after = page[^1].Id;
+        }
+    }
 
     /// <summary>
     /// Atomically checks the operation journal and expected revision, applies the change, and captures its

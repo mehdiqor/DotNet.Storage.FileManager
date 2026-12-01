@@ -4,10 +4,11 @@ namespace FileManager.Domain.Exceptions;
 public enum FileError
 {
     Forbidden, NotFound, Conflict, Unavailable, InvalidUpload, TooLarge, LengthMismatch, DigestMismatch,
-    UnsupportedFormat, SignatureMismatch, Expired, PrivateLinksUnsupported, InvalidRange, AttachmentProtected
+    UnsupportedFormat, SignatureMismatch, Expired, PrivateLinksUnsupported, InvalidRange, AttachmentProtected, InvalidRequest
 }
 
-public sealed class FileOperationException(FileError code) : Exception(code.ToString())
+public sealed class FileOperationException(FileError code, long? resourceLength = null) : Exception(code.ToString())
 {
     public FileError Code { get; } = code;
+    public long? ResourceLength { get; } = resourceLength;
 }

@@ -11,7 +11,7 @@ public interface IObjectStorage
     bool SupportsPrivateLinks { get; }
     Task EnsureBucketAsync(CancellationToken cancellationToken = default);
     Task<bool> HealthAsync(CancellationToken cancellationToken = default);
-    Task<StoredObject?> StatAsync(string key, CancellationToken cancellationToken = default);
+    Task<StoredObject?> StatAsync(string key, CancellationToken cancellationToken = default, string? versionId = null);
 
     /// <summary>Writes an object from the stream's current position. The caller retains stream ownership.</summary>
     Task PutAsync(string key, Stream content, long length, string mediaType, CancellationToken cancellationToken = default);
@@ -27,5 +27,8 @@ public interface IObjectStorage
 
     /// <summary>Issues a private link with a provider-enforced lifetime, if supported.</summary>
     Task<Uri> SignAsync(string key, ObjectLinkAccess access, DateTimeOffset expiresAt, string? mediaType = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, string? versionId = null);
+
+    /// <summary>Removes the exact verified object version when the provider versioned it.</summary>
+    Task DeleteVersionAsync(string key, string versionId, CancellationToken cancellationToken = default);
 }

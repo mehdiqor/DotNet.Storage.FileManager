@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Collections.Immutable;
 using FileManager.Application.DTOs;
 using FileManager.Application.Interfaces;
@@ -8,8 +10,10 @@ namespace FileManager.Uploads;
 
 internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storage, FileAccess access,
     UploadValidation validation, UploadSpool spool, BlobPublisher publisher, FileUploadOptions options,
-    TimeProvider clock) : IFileUploads
+    TimeProvider clock, ILogger<FileUploads>? logger = null) : IFileUploads
 {
+    private readonly ILogger<FileUploads> _logger = logger ?? NullLogger<FileUploads>.Instance;
+
     public async Task<UploadCompletionRes> UploadAsync(
         FileActor actor, StreamUpload request, CancellationToken cancellationToken = default)
     {
@@ -18,6 +22,7 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
         var purpose = validation.GetPurpose(request.Purpose);
         validation.ValidateContent(request.Upload, purpose);
 
+        _logger.LogInformation("Verifying stream upload for purpose {Purpose}", request.Purpose);
         await using var verified = await spool.VerifyAsync(request.Content, request.Upload, purpose, cancellationToken);
         var expected = request.Upload with { DeclaredLength = verified.Length, Sha256 = verified.Digest };
         var fingerprint = IntentHash.Compute(new { request.Purpose, request.Name, request.Title, Content = expected, Direct = false });
@@ -78,10 +83,14 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
                 return await BuildSessionAsync(file, existing, cancellationToken);
             }
 
+            _logger.LogInformation("Starting replacement session {SessionId} for file {FileId}", batch.Id, fileId);
             var result = await metadata.ApplyAsync(new BeginUploadBatch(fileId, Guid.NewGuid(), file.Revision,
                 clock.GetUtcNow(), batch), cancellationToken);
             if (result.Outcome == MetadataOutcome.Applied)
+            {
+                _logger.LogInformation("Started replacement session {SessionId} for file {FileId}", batch.Id, fileId);
                 return await BuildSessionAsync(file, batch, cancellationToken);
+            }
             if (result.Outcome != MetadataOutcome.Conflict)
                 break;
 
@@ -109,29 +118,32 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
         return await CompleteTargetAsync(file, notice.SessionId, notice.TargetId, notice.Version, cancellationToken);
     }
 
-    public async Task EditAsync(FileActor actor, Guid fileId, Guid operationId, string name, string? title,
+    public async Task EditAsync(FileActor actor, Guid fileId, FileMetadataEdit request,
         CancellationToken cancellationToken = default)
     {
         var file = await access.FindAuthorizedAsync(metadata, actor, fileId, FilePermission.Edit, cancellationToken);
-        validation.ValidateName(name, title);
-        if (operationId == Guid.Empty)
+        validation.ValidateName(request.Name, request.Title);
+        if (request.OperationId == Guid.Empty || request.ExpectedRevision <= 0 ||
+            request.OccurredAt.Offset != TimeSpan.Zero)
             throw new FileOperationException(FileError.InvalidUpload);
-        if (file.Upload.Name == name && file.Upload.Title == title &&
-            file.State is FileLifecycle.Available or FileLifecycle.Pending)
-            return;
 
-        var result = await metadata.ApplyAsync(
-            new EditFileMetadata(fileId, operationId, file.Revision, clock.GetUtcNow(), name, title),
-            cancellationToken);
+        if (request.ExpectedRevision > file.Revision)
+            throw new FileOperationException(FileError.Conflict);
+
+        _logger.LogInformation("Editing file metadata {FileId}", file.Id);
+        var result = await metadata.ApplyAsync(new EditFileMetadata(fileId, request.OperationId,
+            request.ExpectedRevision, request.OccurredAt, request.Name, request.Title), cancellationToken);
         if (result.Outcome is not (MetadataOutcome.Applied or MetadataOutcome.Replayed))
             throw new FileOperationException(FileError.Conflict);
+
+        _logger.LogInformation("Edited file metadata {FileId}", file.Id);
     }
 
     public async Task<UploadReconciliationResult> ReconcileAsync(FileActor actor, Guid? after = null, int limit = 100,
         CancellationToken cancellationToken = default)
     {
         await access.DemandAsync(actor, FilePermission.Maintain, actor.OwnerScope, null, null, cancellationToken);
-        var files = await metadata.ListAsync(after, limit, cancellationToken);
+        var files = await metadata.ListScopeAsync(actor.OwnerScope, after, limit, cancellationToken);
         var completed = 0;
 
         foreach (var file in files)
@@ -180,9 +192,12 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
         var file = await metadata.FindUploadAsync(actor.OwnerScope, callerKey, ct);
         if (file is null)
         {
+            _logger.LogInformation("Claiming upload session {SessionId}", batch.Id);
             var session = new UploadSession(actor.OwnerScope, callerKey, purpose, name, batch.ExpiresAt, title);
             await metadata.ApplyAsync(new ClaimUpload(Guid.NewGuid(), Guid.NewGuid(), clock.GetUtcNow(), session) { Batch = batch }, ct);
             file = await metadata.FindUploadAsync(actor.OwnerScope, callerKey, ct);
+            if (file is not null)
+                _logger.LogInformation("Resolved upload claim for file {FileId}", file.Id);
         }
 
         if (file is null || file.Uploads.IsEmpty || file.Uploads[0].Fingerprint != batch.Fingerprint)
@@ -229,6 +244,7 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
     private async Task<UploadCompletionRes> PublishAsync(FileSnapshot file, UploadBatch batch, UploadTargetState target,
         VerifiedUpload verified, UploadPurpose purpose, string? version, CancellationToken ct)
     {
+        _logger.LogInformation("Publishing file {FileId} target {TargetId}", file.Id, target.Id);
         var blob = await publisher.PublishAsync(file, target, verified, purpose.ReuseVerifiedContent, ct);
         for (var attempt = 0; attempt < 8; attempt++)
         {
@@ -245,7 +261,10 @@ internal sealed class FileUploads(IMetadataStore metadata, IObjectStorage storag
             var result = await metadata.ApplyAsync(new PublishUploadTarget(file.Id, Guid.NewGuid(), file.Revision,
                 clock.GetUtcNow(), batch.Id, target.Id, blob, version), ct);
             if (result.Outcome == MetadataOutcome.Applied)
+            {
+                _logger.LogInformation("Published file {FileId} target {TargetId}", file.Id, target.Id);
                 return target.ToResponse(file.Id, blob.Id);
+            }
             if (result.Outcome != MetadataOutcome.Conflict)
                 break;
 

@@ -7,6 +7,8 @@ namespace FileManager.Persistence.MongoDb;
 
 internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHandle? transaction = null) : IMongoMetadataStore
 {
+    public bool IsEnlisted => transaction is not null;
+
     public MetadataCapabilities Capabilities => MetadataCapabilities.HostTransactions |
         (catalog.CaptureEvents ? MetadataCapabilities.EventCapture : MetadataCapabilities.None);
 
@@ -39,25 +41,15 @@ internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHan
     }
 
     public async Task<IReadOnlyList<FileSnapshot>> ListAsync(
-        Guid? after, int limit, CancellationToken cancellationToken = default)
+        Guid? after, int limit, CancellationToken cancellationToken = default) =>
+        await ListCoreAsync(Builders<FileDocument>.Filter.Empty, after, limit, cancellationToken);
+
+    public async Task<IReadOnlyList<FileSnapshot>> ListScopeAsync(
+        string ownerScope, Guid? after, int limit, CancellationToken cancellationToken = default)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 1000);
-
-        return await InTransactionAsync(async (session, ct) =>
-        {
-            var filter = after is { } cursor
-                ? Builders<FileDocument>.Filter.Gt(file => file.Id, Key(cursor))
-                : Builders<FileDocument>.Filter.Empty;
-            var files = await catalog.Files.Find(session, filter, new FindOptions { Collation = Collation.Simple })
-                .SortBy(file => file.Id).Limit(limit).ToListAsync(ct);
-            var results = new List<FileSnapshot>(files.Count);
-
-            foreach (var file in files)
-                results.Add(await HydrateAsync(session, file, ct));
-
-            return results;
-        }, cancellationToken);
+        var owner = MetadataTransitions.ScopeKey(ownerScope);
+        return await ListCoreAsync(Builders<FileDocument>.Filter.Eq(file => file.OwnerKey, owner), after, limit,
+            cancellationToken);
     }
 
     public async Task<MetadataResult> ApplyAsync(MetadataCommand command, CancellationToken cancellationToken = default)
@@ -76,6 +68,27 @@ internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHan
             return await InTransactionAsync((session, ct) => ReplayAsync(session, command, fingerprint, ct),
                 cancellationToken) ?? new(MetadataOutcome.Conflict, command.FileId);
         }
+    }
+
+    private async Task<IReadOnlyList<FileSnapshot>> ListCoreAsync(
+        FilterDefinition<FileDocument> filter, Guid? after, int limit, CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 1000);
+        if (after is { } cursor)
+            filter &= Builders<FileDocument>.Filter.Gt(file => file.Id, Key(cursor));
+
+        return await InTransactionAsync(async (session, token) =>
+        {
+            var files = await catalog.Files.Find(session, filter, new FindOptions { Collation = Collation.Simple })
+                .SortBy(file => file.Id).Limit(limit).ToListAsync(token);
+            var results = new List<FileSnapshot>(files.Count);
+
+            foreach (var file in files)
+                results.Add(await HydrateAsync(session, file, token));
+
+            return results;
+        }, ct);
     }
 
     private async Task<T> InTransactionAsync<T>(
@@ -109,8 +122,8 @@ internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHan
             return result;
 
         var snapshot = next with { Versions = [], References = [], Work = [] };
-        var updated = new FileDocument(id, MetadataTransitions.UploadKey(next.Upload.OwnerScope,
-            next.Upload.IdempotencyKey), next.Revision, Write(snapshot));
+        var updated = new FileDocument(id, MetadataTransitions.UploadLookupKey(next.Upload), next.Revision,
+            Write(snapshot), MetadataTransitions.ScopeKey(next.Upload.OwnerScope));
 
         if (row is null)
         {

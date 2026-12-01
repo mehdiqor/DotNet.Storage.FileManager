@@ -23,20 +23,31 @@ public sealed class MongoProviderTests
 
         try
         {
+            FileSnapshot original;
             await using (var first = Register(client, database))
             {
                 await MigrateAsync(first);
                 await MetadataConformance.VerifyVersioningAsync(first);
                 await MetadataConformance.VerifyCleanupRaceAsync(first);
                 await MetadataConformance.VerifyPaginationAsync(first);
+                await using var scope = first.CreateAsyncScope();
+                original = await MetadataConformance.SeedAvailableAsync(scope.ServiceProvider.GetRequiredService<IMetadataStore>());
             }
 
             // Recreate the DI container and run migration on a populated catalog.
             await client.GetDatabase(database).GetCollection<BsonDocument>("fm_work")
                 .Indexes.DropOneAsync("file_work");
+            await client.GetDatabase(database).GetCollection<BsonDocument>("fm_files").UpdateOneAsync(
+                new BsonDocument("_id", original.Id.ToString("N")),
+                new BsonDocument("$unset", new BsonDocument("OwnerKey", 1)));
             using var restarted = new MongoClient(url);
             await using var reopened = Register(restarted, database);
             await MigrateAsync(reopened);
+            await using (var scope = reopened.CreateAsyncScope())
+            {
+                var store = scope.ServiceProvider.GetRequiredService<IMetadataStore>();
+                Assert.Equal(original.Id, Assert.Single(await store.ListScopeAsync(original.Upload.OwnerScope, null, 2)).Id);
+            }
             await VerifyHostTransactionsAsync(reopened, restarted, client, database);
         }
         finally

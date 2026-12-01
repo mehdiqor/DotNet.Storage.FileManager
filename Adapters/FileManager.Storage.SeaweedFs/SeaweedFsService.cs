@@ -54,7 +54,7 @@ public sealed class SeaweedFsService : IObjectStorage, IDisposable
         }
     }
 
-    public async Task<StoredObject?> StatAsync(string key, CancellationToken cancellationToken = default)
+    public async Task<StoredObject?> StatAsync(string key, CancellationToken cancellationToken = default, string? versionId = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Head, PathFor(key));
         using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
@@ -93,7 +93,10 @@ public sealed class SeaweedFsService : IObjectStorage, IDisposable
                 throw new FileOperationException(FileError.Unavailable);
 
             response.EnsureSuccessStatusCode();
-            if ((range is { } part && response.StatusCode != HttpStatusCode.PartialContent) ||
+            var received = response.Content.Headers.ContentRange;
+            if ((range is { } part && (response.StatusCode != HttpStatusCode.PartialContent ||
+                                      received?.From != part.Start || received?.To != part.End ||
+                                      (expected is { } total && received?.Length != total.Length))) ||
                 ((range?.Length ?? expected?.Length) is { } length && response.Content.Headers.ContentLength != length) ||
                 (expected?.ETag is { } expectedTag && response.Headers.ETag?.ToString() != expectedTag))
                 throw new FileOperationException(FileError.LengthMismatch);
@@ -174,8 +177,11 @@ public sealed class SeaweedFsService : IObjectStorage, IDisposable
     }
 
     public Task<Uri> SignAsync(string key, ObjectLinkAccess access, DateTimeOffset expiresAt,
-        string? mediaType = null, CancellationToken cancellationToken = default) =>
+        string? mediaType = null, CancellationToken cancellationToken = default, string? versionId = null) =>
         Task.FromException<Uri>(new FileOperationException(FileError.PrivateLinksUnsupported));
+
+    public Task DeleteVersionAsync(string key, string versionId, CancellationToken cancellationToken = default) =>
+        Task.FromException(new NotSupportedException());
 
     public void Dispose() => _client.Dispose();
 

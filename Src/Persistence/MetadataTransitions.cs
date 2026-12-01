@@ -27,6 +27,13 @@ public static class MetadataTransitions
         return KeyForPair(ownerScope, idempotencyKey);
     }
 
+    /// <summary>Returns the canonical database key for ordinal owner scoping.</summary>
+    public static string ScopeKey(string ownerScope) => UploadKey(ownerScope, "filemanager:owner");
+
+    /// <summary>Preserves the original upload claim when a file moves to a different owner.</summary>
+    public static string UploadLookupKey(UploadSession upload) =>
+        UploadKey(upload.OriginalOwnerScope ?? upload.OwnerScope, upload.IdempotencyKey);
+
     /// <summary>Produces the unique identity of a physical object location.</summary>
     public static string BlobLocationKey(BlobVersion blob) => KeyForPair(blob.Store, blob.Key);
 
@@ -76,6 +83,17 @@ public static class MetadataTransitions
                 current with { References = current.References.Add(add.Reference) },
             RemoveReference remove when current.State == FileLifecycle.Available =>
                 current with { References = current.References.Remove(remove.Reference) },
+            RequestDeletion delete => RequestDelete(current, delete),
+            TransferOwnership transfer when current.State == FileLifecycle.Available && !current.Upload.IsContentAnchor &&
+                current.References.IsEmpty && !HasOpenUpload(current, transfer.At) =>
+                current with
+                {
+                    Upload = current.Upload with
+                    {
+                        OwnerScope = transfer.DestinationScope,
+                        OriginalOwnerScope = current.Upload.OriginalOwnerScope ?? current.Upload.OwnerScope
+                    }
+                },
             ScheduleWork schedule => Schedule(current, schedule),
             ClaimWork claimWork => Lease(current, claimWork),
             ReleaseWork release => Release(current, release),
@@ -139,6 +157,26 @@ public static class MetadataTransitions
             State = FileLifecycle.Available
         };
     }
+
+    private static FileSnapshot? RequestDelete(FileSnapshot file, RequestDeletion command)
+    {
+        if (file.State is FileLifecycle.Deleted or FileLifecycle.Deleting || !file.References.IsEmpty ||
+            file.Work.Any(work => work.LeaseUntil > command.At))
+            return null;
+
+        var notBefore = file.Uploads.Where(batch => batch.Direct).Select(batch => batch.ExpiresAt.AddMinutes(1))
+            .Append(command.NotBefore).Max();
+        var remaining = file.Work.RemoveAll(work => work.Kind == MetadataWorkKind.Cleanup);
+        return file with
+        {
+            State = FileLifecycle.Deleting,
+            Work = remaining.Add(new(command.WorkId, MetadataWorkKind.Cleanup, notBefore))
+        };
+    }
+
+    private static bool HasOpenUpload(FileSnapshot file, DateTimeOffset at) =>
+        file.Uploads.Any(batch => batch.ExpiresAt > at &&
+            batch.Targets.Any(target => target.PublishedBlobId is null));
 
     private static FileSnapshot? Schedule(FileSnapshot file, ScheduleWork command)
     {
@@ -248,6 +286,13 @@ public static class MetadataTransitions
             case RemoveReference remove:
                 ValidateReference(remove.Reference);
                 break;
+            case TransferOwnership transfer:
+                ArgumentException.ThrowIfNullOrWhiteSpace(transfer.DestinationScope);
+                if (transfer.DestinationScope.Any(char.IsControl))
+                    throw new ArgumentException("Invalid destination owner scope.", nameof(command));
+                break;
+            case RequestDeletion delete when delete.WorkId == Guid.Empty ||
+                delete.NotBefore.Offset != TimeSpan.Zero || delete.NotBefore < delete.At:
             case ScheduleWork schedule when schedule.WorkId == Guid.Empty ||
                 !Enum.IsDefined(schedule.Kind) || schedule.NotBefore.Offset != TimeSpan.Zero:
             case ClaimWork lease when lease.WorkId == Guid.Empty || lease.LeaseId == Guid.Empty ||

@@ -6,7 +6,7 @@ using MongoDB.Driver;
 namespace FileManager.Persistence.MongoDb;
 
 internal sealed record FileDocument(
-    [property: BsonId] string Id, string UploadKey, long Revision, string Payload);
+    [property: BsonId] string Id, string UploadKey, long Revision, string Payload, string? OwnerKey = null);
 
 internal sealed record ChildDocument(
     [property: BsonId] string Id, string FileId, long Sequence, string Payload,

@@ -1,11 +1,13 @@
 using System.Data.Common;
+using System.Text.Json;
 using static FileManager.Persistence.Relational.RelationalCommands;
 
 namespace FileManager.Persistence.Relational;
 
 internal sealed class RelationalMetadataMigrator(RelationalConnectionSource source) : IRelationalMetadataMigrator
 {
-    private const int LatestVersion = 2;
+    private const int LatestVersion = 3;
+    internal const int ScopeIndexVersion = 3;
 
     public async Task MigrateAsync(int? targetVersion = null, CancellationToken cancellationToken = default)
     {
@@ -34,6 +36,9 @@ internal sealed class RelationalMetadataMigrator(RelationalConnectionSource sour
                 foreach (var sql in Statements(settings, version))
                     await ExecuteAsync(connection, null, cancellationToken, sql);
 
+                if (version == ScopeIndexVersion)
+                    await BackfillScopeAsync(connection, settings, cancellationToken);
+
                 await ExecuteAsync(connection, null, cancellationToken,
                     $"INSERT INTO {migrations} (version) VALUES (@version)", ("version", version));
             }
@@ -42,12 +47,52 @@ internal sealed class RelationalMetadataMigrator(RelationalConnectionSource sour
         }, cancellationToken);
     }
 
-    private static async Task<int> CurrentVersionAsync(
-        DbConnection connection, string migrations, CancellationToken cancellationToken)
+    internal static async Task<int> CurrentVersionAsync(
+        DbConnection connection, string migrations, CancellationToken cancellationToken, DbTransaction? transaction = null)
     {
-        await using var command = Create(connection, null, $"SELECT MAX(version) FROM {migrations}");
+        await using var command = Create(connection, transaction, $"SELECT MAX(version) FROM {migrations}");
         var result = await command.ExecuteScalarAsync(cancellationToken);
         return result is null or DBNull ? 0 : Convert.ToInt32(result);
+    }
+
+    private static async Task BackfillScopeAsync(DbConnection connection, RelationalSettings settings, CancellationToken ct)
+    {
+        var files = settings.Table("files");
+        var scopes = settings.Table("scopes");
+        var cursor = string.Empty;
+        var query = settings.Dialect.Limit(
+            $"SELECT file_id, payload FROM {files} WHERE file_id > @after ORDER BY file_id");
+
+        while (true)
+        {
+            var page = new List<(string Id, string Scope)>(100);
+            await using (var command = Create(connection, null, query, ("after", cursor), ("limit", 100)))
+            await using (var reader = await command.ExecuteReaderAsync(ct))
+            {
+                while (await reader.ReadAsync(ct))
+                {
+                    var file = JsonSerializer.Deserialize<FileSnapshot>(reader.GetString(1))
+                        ?? throw new InvalidDataException("Invalid file metadata snapshot.");
+                    page.Add((reader.GetString(0), MetadataTransitions.ScopeKey(file.Upload.OwnerScope)));
+                }
+            }
+
+            foreach (var (file, scope) in page)
+                await WriteScopeAsync(connection, null, scopes, file, scope, ct);
+
+            if (page.Count < 100)
+                return;
+
+            cursor = page[^1].Id;
+        }
+    }
+
+    internal static async Task WriteScopeAsync(DbConnection connection, DbTransaction? transaction,
+        string table, string file, string owner, CancellationToken ct)
+    {
+        await ExecuteAsync(connection, transaction, ct, $"DELETE FROM {table} WHERE file_id = @file", ("file", file));
+        await ExecuteAsync(connection, transaction, ct, $"INSERT INTO {table} (owner_key, file_id) VALUES (@owner, @file)",
+            ("owner", owner), ("file", file));
     }
 
     private static IEnumerable<string> Statements(RelationalSettings settings, int version)
@@ -78,6 +123,16 @@ internal sealed class RelationalMetadataMigrator(RelationalConnectionSource sour
                 blob_id {id} NOT NULL,
                 digest {hash} NOT NULL,
                 UNIQUE (file_id, blob_id),
+                FOREIGN KEY (file_id) REFERENCES {settings.Table("files")} (file_id)
+                """);
+        }
+
+        if (version == ScopeIndexVersion)
+        {
+            yield return dialect.CreateTable(settings.Table("scopes"), $"""
+                owner_key {hash} NOT NULL,
+                file_id {id} NOT NULL UNIQUE,
+                PRIMARY KEY (owner_key, file_id),
                 FOREIGN KEY (file_id) REFERENCES {settings.Table("files")} (file_id)
                 """);
         }

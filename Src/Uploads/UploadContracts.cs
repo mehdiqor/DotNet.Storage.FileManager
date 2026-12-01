@@ -11,6 +11,9 @@ public sealed record DirectUpload(
     string IdempotencyKey, string Purpose, string Name, UploadContent Main,
     UploadContent? Thumbnail = null, string? Title = null);
 
+public sealed record FileMetadataEdit(Guid OperationId, long ExpectedRevision, DateTimeOffset OccurredAt,
+    string Name, string? Title = null);
+
 public sealed record ReplaceUpload(Guid SessionId, UploadContent? Main = null, UploadContent? Thumbnail = null);
 
 public sealed record UploadNotice(string Store, Guid FileId, Guid SessionId, Guid TargetId, string Key, string Version);
@@ -37,7 +40,7 @@ public interface IFileUploads
 
     /// <summary>Completes a target after the host authenticates the storage notification.</summary>
     Task<UploadCompletionRes> AcceptNotificationAsync(FileActor actor, UploadNotice notice, CancellationToken cancellationToken = default);
-    Task EditAsync(FileActor actor, Guid fileId, Guid operationId, string name, string? title,
+    Task EditAsync(FileActor actor, Guid fileId, FileMetadataEdit request,
         CancellationToken cancellationToken = default);
     Task<UploadReconciliationResult> ReconcileAsync(FileActor actor, Guid? after = null, int limit = 100, CancellationToken cancellationToken = default);
 }

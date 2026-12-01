@@ -26,3 +26,7 @@ File facade, DTO mappers, authorization hooks, storage read path, reference serv
 ## Dependencies and risks
 
 Depends on 03/04 and 05 for full provider coverage.
+
+## Deviations
+
+First-party catalogs index owner-scope cursor pages. Additional filters are evaluated within those pages, including host authorization per file. The HTTP integration leaves authentication and actor mapping to the host. A host serializes changes to one record's replacement set through its own concurrency controls. See [the access and transaction guide](../file-access.md).

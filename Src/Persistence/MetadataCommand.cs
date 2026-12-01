@@ -59,3 +59,11 @@ public sealed record PublishUploadTarget(
 public sealed record EditFileMetadata(
     Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At, string Name, string? Title)
     : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record RequestDeletion(
+    Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At, Guid WorkId, DateTimeOffset NotBefore)
+    : MetadataCommand(FileId, OperationId, ExpectedRevision, At);
+
+public sealed record TransferOwnership(
+    Guid FileId, Guid OperationId, long ExpectedRevision, DateTimeOffset At, string DestinationScope)
+    : MetadataCommand(FileId, OperationId, ExpectedRevision, At);

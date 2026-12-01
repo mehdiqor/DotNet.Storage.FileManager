@@ -4,4 +4,6 @@ Install the core SDK, a metadata provider and an object storage provider. Config
 
 The previous application runtime and EF schema have been removed. The [persistence contract](persistence-contract.md) and [relational adapter guide](relational-providers.md) describe the current database ports and native transaction entry points.
 
-The upload entry point is `IFileUploads`. It supports streamed uploads, direct upload sessions, independent thumbnails and stable logical IDs. See [upload configuration and verification](storage-uploads.md).
+Resolve `IFileManager` for upload, read, reference and maintenance operations. Uploads support streamed input, direct sessions and independent thumbnails under a stable logical ID. See [upload configuration and verification](storage-uploads.md).
+
+The optional `FileManager.AspNetCore` package exposes HTTP bindings. See [SDK access and host transactions](file-access.md).

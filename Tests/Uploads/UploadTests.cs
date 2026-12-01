@@ -172,6 +172,20 @@ public sealed class UploadTests
         Assert.Equal(FileLifecycle.Available, file.State);
         var published = file.Versions.Single(blob => blob.Id == file.ActiveBlobId);
 
+        var replacement = await resumed.BeginReplacementAsync(Actor, file.Id,
+            new(Guid.NewGuid(), Main: new(MediaType, 4)));
+        var target = Assert.Single(replacement.Targets);
+        await PutAsync(client, target, [5, 6, 7, 8]);
+        await resumed.CompleteAsync(Actor, file.Id, replacement.SessionId, target.Id);
+        var reader = restarted.ServiceProvider.GetRequiredService<IFileManager>().Files;
+        Assert.Equal(file.ThumbnailBlobId, (await metadata.FindAsync(file.Id))?.ThumbnailBlobId);
+        await using (var range = await reader.OpenAsync(Actor, file.Id, range: "bytes=1-2"))
+        {
+            using var bytes = new MemoryStream();
+            await range.Content.CopyToAsync(bytes);
+            Assert.Equal(new byte[] { 6, 7 }, bytes.ToArray());
+        }
+
         var link = await storage.SignAsync(published.Key, ObjectLinkAccess.Read, DateTimeOffset.UtcNow.AddSeconds(3));
         using var raw = await client.GetAsync(new UriBuilder(link) { Query = "" }.Uri);
         Assert.False(raw.IsSuccessStatusCode);
@@ -324,7 +338,7 @@ internal sealed class UnusedStorage : IObjectStorage
     public bool SupportsPrivateLinks => false;
     public Task EnsureBucketAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task<bool> HealthAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-    public Task<StoredObject?> StatAsync(string key, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<StoredObject?> StatAsync(string key, CancellationToken cancellationToken = default, string? versionId = null) => throw new NotSupportedException();
     public Task PutAsync(string key, Stream content, long length, string mediaType, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
     public Task<StorageRead> OpenAsync(string key, ObjectRange? range = null, StoredObject? expected = null,
@@ -333,7 +347,8 @@ internal sealed class UnusedStorage : IObjectStorage
         throw new NotSupportedException();
     public Task DeleteAsync(string key, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task DeleteManyAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task DeleteVersionAsync(string key, string versionId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public IAsyncEnumerable<ObjectEntry> ListAsync(string prefix, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task<Uri> SignAsync(string key, ObjectLinkAccess access, DateTimeOffset expiresAt, string? mediaType = null,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        CancellationToken cancellationToken = default, string? versionId = null) => throw new NotSupportedException();
 }

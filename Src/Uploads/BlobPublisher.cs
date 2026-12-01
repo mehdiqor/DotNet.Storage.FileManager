@@ -21,7 +21,7 @@ internal sealed class BlobPublisher(IMetadataStore metadata, IObjectStorage stor
                 target.MediaType, clock.GetUtcNow(), ETag: persisted.ETag, VersionId: persisted.VersionId);
         }
 
-        var scope = $"\u0000filemanager:{file.Upload.OwnerScope}";
+        var scope = AnchorScope(file.Upload.OwnerScope);
         var identity = IntentHash.Compute(new
         {
             storage.Identity,
@@ -69,6 +69,8 @@ internal sealed class BlobPublisher(IMetadataStore metadata, IObjectStorage stor
                 throw new FileOperationException(FileError.Conflict);
         }
     }
+
+    internal static string AnchorScope(string scope) => $"\u0000filemanager:{scope}";
 
     internal static HostReference ContentReference(Guid fileId, Guid targetId) =>
         new(ContentReferenceKind, fileId.ToString("N"), targetId.ToString("N"));

@@ -10,7 +10,7 @@ internal sealed class MongoMetadataMigrator(MongoCatalog catalog) : IMongoMetada
         await catalog.EnsureTransactionSupportAsync(cancellationToken);
         var version = await catalog.Schema.Find(new BsonDocument("_id", "catalog"))
             .FirstOrDefaultAsync(cancellationToken);
-        if (version is not null && version["Version"].AsInt32 > 1)
+        if (version is not null && version["Version"].AsInt32 > 2)
             throw new InvalidOperationException("The MongoDB FileManager schema is newer than this SDK.");
 
         var files = Builders<FileDocument>.IndexKeys;
@@ -38,9 +38,34 @@ internal sealed class MongoMetadataMigrator(MongoCatalog catalog) : IMongoMetada
         await IndexAsync(catalog.Operations, Builders<OperationDocument>.IndexKeys.Ascending(row => row.FileId),
             "file_operations", false, cancellationToken);
 
+        await IndexAsync(catalog.Files, files.Ascending(file => file.OwnerKey).Ascending(file => file.Id),
+            "owner_files", false, cancellationToken);
+        await BackfillOwnersAsync(cancellationToken);
+
         var filter = new BsonDocument("_id", "catalog");
-        var update = new BsonDocument("$max", new BsonDocument("Version", 1));
+        var update = new BsonDocument("$max", new BsonDocument("Version", 2));
         await catalog.Schema.UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true }, cancellationToken);
+    }
+
+    private async Task BackfillOwnersAsync(CancellationToken ct)
+    {
+        var filters = Builders<FileDocument>.Filter;
+        var withoutOwner = filters.Eq(file => file.OwnerKey, null);
+        while (true)
+        {
+            var page = await catalog.Files.Find(withoutOwner).SortBy(file => file.Id).Limit(100).ToListAsync(ct);
+            foreach (var file in page)
+            {
+                var snapshot = MongoCatalog.Read<FileSnapshot>(file.Payload);
+                var owner = MetadataTransitions.ScopeKey(snapshot.Upload.OwnerScope);
+                await catalog.Files.UpdateOneAsync(withoutOwner & filters.Eq(row => row.Id, file.Id) &
+                    filters.Eq(row => row.Revision, file.Revision),
+                    Builders<FileDocument>.Update.Set(row => row.OwnerKey, owner), cancellationToken: ct);
+            }
+
+            if (page.Count == 0)
+                return;
+        }
     }
 
     private static async Task IndexAsync<T>(IMongoCollection<T> collection, IndexKeysDefinition<T> keys,

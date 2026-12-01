@@ -13,6 +13,9 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
     private readonly string _operations;
     private readonly string _events;
     private readonly string _blobs;
+    private readonly string _scopes;
+    private readonly string _migrations;
+    private bool _scopeIndexAvailable;
 
     public RelationalMetadataStore(RelationalConnectionSource source) : this(source, null)
     {
@@ -26,7 +29,11 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
         _operations = source.Settings.Table("operations");
         _events = source.Settings.Table("events");
         _blobs = source.Settings.Table("blobs");
+        _scopes = source.Settings.Table("scopes");
+        _migrations = source.Settings.Table("migrations");
     }
+
+    public bool IsEnlisted => _transaction is not null;
 
     public MetadataCapabilities Capabilities =>
         (_source.CanEnlist ? MetadataCapabilities.HostTransactions : MetadataCapabilities.None) |
@@ -65,16 +72,29 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
 
         var sql = _source.Settings.Dialect.Limit(
             $"SELECT payload FROM {_files} WHERE file_id > @after ORDER BY file_id");
+        return await WithConnectionAsync(connection => ReadPageAsync(connection, sql, cancellationToken,
+            ("after", after?.ToString("N") ?? string.Empty), ("limit", limit)), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<FileSnapshot>> ListScopeAsync(
+        string ownerScope, Guid? after, int limit, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 1000);
+        var owner = MetadataTransitions.ScopeKey(ownerScope);
+
         return await WithConnectionAsync(async connection =>
         {
-            await using var command = Create(connection, _transaction, sql,
-                ("after", after?.ToString("N") ?? string.Empty), ("limit", limit));
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            var results = new List<FileSnapshot>(limit);
-            while (await reader.ReadAsync(cancellationToken))
-                results.Add(Deserialize(reader.GetString(0)));
+            if (!await HasScopeIndexAsync(connection, _transaction, cancellationToken))
+                throw new InvalidOperationException("Run the FileManager schema migration before querying owner scopes.");
 
-            return results;
+            var sql = _source.Settings.Dialect.Limit($"""
+                SELECT files.payload FROM {_scopes} scopes
+                JOIN {_files} files ON files.file_id = scopes.file_id
+                WHERE scopes.owner_key = @owner AND scopes.file_id > @after ORDER BY scopes.file_id
+                """);
+            return await ReadPageAsync(connection, sql, cancellationToken, ("owner", owner),
+                ("after", after?.ToString("N") ?? string.Empty), ("limit", limit));
         }, cancellationToken);
     }
 
@@ -165,7 +185,7 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
         {
             await ExecuteAsync(connection, transaction, cancellationToken,
                 $"INSERT INTO {_files} (file_id, upload_key, revision, payload) VALUES (@file, @key, @revision, @payload)",
-                ("file", fileId), ("key", MetadataTransitions.UploadKey(next.Upload.OwnerScope, next.Upload.IdempotencyKey)),
+                ("file", fileId), ("key", MetadataTransitions.UploadLookupKey(next.Upload)),
                 ("revision", next.Revision), ("payload", payload));
         }
         else
@@ -179,6 +199,13 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
                 return await ReadReplayAsync(connection, transaction, command, fingerprint, cancellationToken)
                     ?? new(MetadataOutcome.Conflict, command.FileId);
             }
+        }
+
+        if ((current is null || current.Upload.OwnerScope != next.Upload.OwnerScope) &&
+            await HasScopeIndexAsync(connection, transaction, cancellationToken))
+        {
+            await RelationalMetadataMigrator.WriteScopeAsync(connection, transaction, _scopes, fileId,
+                MetadataTransitions.ScopeKey(next.Upload.OwnerScope), cancellationToken);
         }
 
         var blob = MetadataTransitions.NewBlob(command);
@@ -244,6 +271,28 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
 
         var connection = _transaction.Connection ?? throw new InvalidOperationException("The host transaction has ended.");
         return await action(connection);
+    }
+
+    private async Task<IReadOnlyList<FileSnapshot>> ReadPageAsync(DbConnection connection, string sql,
+        CancellationToken ct, params (string Name, object Value)[] parameters)
+    {
+        await using var command = Create(connection, _transaction, sql, parameters);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var results = new List<FileSnapshot>();
+        while (await reader.ReadAsync(ct))
+            results.Add(Deserialize(reader.GetString(0)));
+
+        return results;
+    }
+
+    private async Task<bool> HasScopeIndexAsync(DbConnection connection, DbTransaction? transaction, CancellationToken ct)
+    {
+        if (_scopeIndexAvailable)
+            return true;
+
+        var version = await RelationalMetadataMigrator.CurrentVersionAsync(connection, _migrations, ct, transaction);
+        _scopeIndexAvailable = version >= RelationalMetadataMigrator.ScopeIndexVersion;
+        return _scopeIndexAvailable;
     }
 
     private static FileSnapshot Deserialize(string payload) =>

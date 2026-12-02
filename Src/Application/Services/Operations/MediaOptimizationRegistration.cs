@@ -36,7 +36,7 @@ public static class MediaOptimizationRegistration
             Purposes = options.Purposes.ToHashSet(StringComparer.Ordinal),
             Conversions = conversions
         });
-        builder.Services.AddSingleton(new OptimizationGate(options.ConcurrentJobs));
+        builder.Services.AddSingleton<MediaOptimizationPolicy>();
         builder.Services.AddHostedService<MediaOptimizationWorker>();
         return builder;
     }

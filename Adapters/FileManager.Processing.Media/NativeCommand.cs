@@ -13,7 +13,10 @@ internal static class NativeCommand
         limit.CancelAfter(options.ProcessTimeout ?? TimeSpan.FromSeconds(45));
         var settings = new ProcessStartInfo(binary)
         {
-            WorkingDirectory = directory, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true
+            WorkingDirectory = directory,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
         };
         settings.Environment["MAGICK_TEMPORARY_PATH"] = directory;
         settings.Environment["MAGICK_THREAD_LIMIT"] = "1";

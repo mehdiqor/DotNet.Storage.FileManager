@@ -85,7 +85,9 @@ internal sealed class EventDispatcher(IMetadataStore metadata, IEnumerable<Event
 
         var claimed = state with
         {
-            Revision = state.Revision + 1, Lease = Guid.NewGuid(), Due = now.AddMinutes(2)
+            Revision = state.Revision + 1,
+            Lease = Guid.NewGuid(),
+            Due = now.AddMinutes(2)
         };
         if (!await store.CompareExchangeAsync(message.FileId, subscriber.Name, state, claimed, ct))
             return (state, false);
@@ -106,7 +108,8 @@ internal sealed class EventDispatcher(IMetadataStore metadata, IEnumerable<Event
                 message.Id, subscriber.Name, attempts, exception.GetType().Name);
             next = next with
             {
-                Attempts = attempts, Failed = attempts >= 8,
+                Attempts = attempts,
+                Failed = attempts >= 8,
                 Due = clock.GetUtcNow().AddSeconds(Math.Min(3600, 5 * Math.Pow(2, attempts - 1)))
             };
         }

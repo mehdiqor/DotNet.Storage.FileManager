@@ -109,7 +109,8 @@ internal static class MetadataConformance
         Assert.Empty(deleting.References);
         Assert.Equal(MetadataOutcome.Blocked, (await store.ApplyAsync(add with
         {
-            ExpectedRevision = deleting.Revision, OperationId = Guid.NewGuid()
+            ExpectedRevision = deleting.Revision,
+            OperationId = Guid.NewGuid()
         })).Outcome);
 
         var later = Now.AddMinutes(2);

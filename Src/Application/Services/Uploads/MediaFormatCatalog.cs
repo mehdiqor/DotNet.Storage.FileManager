@@ -6,11 +6,24 @@ internal static class MediaFormatCatalog
 {
     public static IReadOnlyDictionary<string, string> Extensions { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
-        [".jpg"] = "image/jpeg", [".jpeg"] = "image/jpeg", [".png"] = "image/png", [".gif"] = "image/gif",
-        [".webp"] = "image/webp", [".bmp"] = "image/bmp", [".tif"] = "image/tiff", [".tiff"] = "image/tiff",
-        [".avif"] = "image/avif", [".heic"] = "image/heic", [".mp4"] = "video/mp4", [".mov"] = "video/quicktime",
-        [".mkv"] = "video/x-matroska", [".webm"] = "video/webm", [".mp3"] = "audio/mpeg",
-        [".wav"] = "audio/wav", [".flac"] = "audio/flac", [".pdf"] = "application/pdf"
+        [".jpg"] = "image/jpeg",
+        [".jpeg"] = "image/jpeg",
+        [".png"] = "image/png",
+        [".gif"] = "image/gif",
+        [".webp"] = "image/webp",
+        [".bmp"] = "image/bmp",
+        [".tif"] = "image/tiff",
+        [".tiff"] = "image/tiff",
+        [".avif"] = "image/avif",
+        [".heic"] = "image/heic",
+        [".mp4"] = "video/mp4",
+        [".mov"] = "video/quicktime",
+        [".mkv"] = "video/x-matroska",
+        [".webm"] = "video/webm",
+        [".mp3"] = "audio/mpeg",
+        [".wav"] = "audio/wav",
+        [".flac"] = "audio/flac",
+        [".pdf"] = "application/pdf"
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
     internal static bool IsKnown(string type) => type == "application/octet-stream" || Extensions.Values.Contains(type);

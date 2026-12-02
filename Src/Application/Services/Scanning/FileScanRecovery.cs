@@ -6,8 +6,11 @@ using FileManager.Infrastructure.Repositories;
 
 namespace FileManager.Application.Services.Scanning;
 
-internal sealed class FileScanRecovery(IMetadataStore metadata, StorageLocations locations,
-    ScanCoordinator scanner, FileScanningOptions options, TimeProvider clock) : IFileScanRecovery
+internal sealed class FileScanRecovery(
+    IMetadataStore metadata,
+    StoredBlobScanner scanner,
+    FileScanningOptions options,
+    TimeProvider clock) : IFileScanRecovery
 {
     public async Task<ScanRecoveryReport> RunAsync(Guid? after = null, int limit = 100,
         CancellationToken cancellationToken = default)
@@ -61,7 +64,7 @@ internal sealed class FileScanRecovery(IMetadataStore metadata, StorageLocations
             return (false, false);
 
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var scan = ScanBlobAsync(blob, lifetime.Token);
+        var scan = scanner.ScanAsync(blob, lifetime.Token);
         try
         {
             var pulse = options.LeaseDuration / 3;
@@ -102,31 +105,6 @@ internal sealed class FileScanRecovery(IMetadataStore metadata, StorageLocations
                 }
             }
         }
-    }
-
-    private async Task<BlobScan> ScanBlobAsync(BlobVersion blob, CancellationToken ct)
-    {
-        var prior = blob.Scan ?? throw new InvalidOperationException("The selected scan job has no policy.");
-        if (prior.Policy != scanner.Policy)
-            return prior with { Verdict = ScanVerdict.Unscanned, Reason = ScanReason.PolicyUnavailable, CheckedAt = clock.GetUtcNow() };
-
-        var storage = locations.Find(blob.Store);
-        if (storage is null)
-            return prior with { Verdict = ScanVerdict.Unscanned, Reason = ScanReason.ObjectUnavailable, CheckedAt = clock.GetUtcNow() };
-
-        var stored = await storage.StatAsync(blob.Key, ct, blob.VersionId);
-        if (stored is null || stored.Length != blob.Length || (blob.ETag is { } etag && etag != stored.ETag))
-            return prior with { Verdict = ScanVerdict.Unscanned, Reason = ScanReason.ObjectUnavailable, CheckedAt = clock.GetUtcNow() };
-
-        await using var opened = await storage.OpenAsync(blob.Key, expected: stored, cancellationToken: ct);
-        using var input = new ScanInput(opened.Content);
-        var checkedBytes = await scanner.ScanAsync(input, "representation", ct);
-        if (checkedBytes is null)
-            return prior with { Verdict = ScanVerdict.Unscanned, Reason = ScanReason.PolicyUnavailable, CheckedAt = clock.GetUtcNow() };
-        if (checkedBytes.Verdict is ScanVerdict.Clean or ScanVerdict.Infected && !input.Matches(blob.Length, blob.Sha256))
-            return prior with { Verdict = ScanVerdict.Unscanned, Reason = ScanReason.ObjectUnavailable, CheckedAt = clock.GetUtcNow() };
-
-        return checkedBytes;
     }
 
     private async Task<bool> ApplyAsync(Guid fileId, Func<FileSnapshot, DateTimeOffset, MetadataCommand> command,

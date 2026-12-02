@@ -271,7 +271,9 @@ public sealed class FileAccessTests
         var updated = await restarted.Files.GetAsync(FileSdkFixture.Alice, file.Id);
         await restarted.Uploads.EditAsync(FileSdkFixture.Alice, file.Id, edit with
         {
-            OperationId = Guid.NewGuid(), ExpectedRevision = updated.Revision, Title = "next title"
+            OperationId = Guid.NewGuid(),
+            ExpectedRevision = updated.Revision,
+            Title = "next title"
         });
         await restarted.Uploads.EditAsync(FileSdkFixture.Alice, file.Id, edit);
 

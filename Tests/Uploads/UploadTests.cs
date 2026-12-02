@@ -55,8 +55,11 @@ public sealed class UploadTests
         var target = S3Registration.CreateStorage(new S3Options
         {
             ServiceUrl = Environment.GetEnvironmentVariable(Gateway) ?? throw new InvalidOperationException("Set fixture endpoint."),
-            AccessKey = "fmtestuser", SecretKey = "fmtestpassword", BucketName = $"fm-{Guid.NewGuid():N}",
-            ForcePathStyle = true, StoreIdentity = "fixture-target"
+            AccessKey = "fmtestuser",
+            SecretKey = "fmtestpassword",
+            BucketName = $"fm-{Guid.NewGuid():N}",
+            ForcePathStyle = true,
+            StoreIdentity = "fixture-target"
         });
         using var targetLifetime = Assert.IsAssignableFrom<IDisposable>(target);
         await using var catalog = await UploadCatalog.CreateAsync(files =>

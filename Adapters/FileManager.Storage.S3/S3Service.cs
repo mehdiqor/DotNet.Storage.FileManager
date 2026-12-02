@@ -99,7 +99,9 @@ internal sealed class S3Service : IObjectStorage, IDisposable
         {
             var result = await _client.GetObjectMetadataAsync(new GetObjectMetadataRequest
             {
-                BucketName = Bucket, Key = key, VersionId = versionId
+                BucketName = Bucket,
+                Key = key,
+                VersionId = versionId
             }, cancellationToken);
             return new(result.ContentLength, result.ETag, result.VersionId, result.Headers.ContentType);
         }
@@ -165,7 +167,10 @@ internal sealed class S3Service : IObjectStorage, IDisposable
     {
         await _client.CopyObjectAsync(new CopyObjectRequest
         {
-            SourceBucket = Bucket, SourceKey = sourceKey, DestinationBucket = Bucket, DestinationKey = destinationKey
+            SourceBucket = Bucket,
+            SourceKey = sourceKey,
+            DestinationBucket = Bucket,
+            DestinationKey = destinationKey
         }, cancellationToken);
     }
 
@@ -180,7 +185,8 @@ internal sealed class S3Service : IObjectStorage, IDisposable
         {
             var response = await _client.DeleteObjectsAsync(new DeleteObjectsRequest
             {
-                BucketName = Bucket, Objects = group.Select(key => new KeyVersion { Key = key }).ToList()
+                BucketName = Bucket,
+                Objects = group.Select(key => new KeyVersion { Key = key }).ToList()
             }, cancellationToken);
             if (response.DeleteErrors is { Count: > 0 })
                 throw new FileOperationException(FileError.Unavailable);
@@ -195,7 +201,9 @@ internal sealed class S3Service : IObjectStorage, IDisposable
         {
             var page = await _client.ListObjectsV2Async(new ListObjectsV2Request
             {
-                BucketName = Bucket, Prefix = prefix, ContinuationToken = cursor
+                BucketName = Bucket,
+                Prefix = prefix,
+                ContinuationToken = cursor
             }, cancellationToken);
             foreach (var entry in page.S3Objects ?? [])
                 yield return new(entry.Key, entry.Size.GetValueOrDefault());
@@ -249,7 +257,9 @@ internal sealed class S3Service : IObjectStorage, IDisposable
     {
         await _client.DeleteObjectAsync(new DeleteObjectRequest
         {
-            BucketName = Bucket, Key = key, VersionId = versionId
+            BucketName = Bucket,
+            Key = key,
+            VersionId = versionId
         }, cancellationToken);
     }
 

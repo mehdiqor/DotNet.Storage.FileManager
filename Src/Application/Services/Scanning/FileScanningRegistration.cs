@@ -18,6 +18,7 @@ public static class FileScanningRegistration
             throw new ArgumentException("Set a positive poll interval and a scan lease of at least three seconds.", nameof(options));
 
         builder.Services.AddSingleton(options);
+        builder.Services.TryAddScoped<StoredBlobScanner>();
         builder.Services.TryAddScoped<IFileScanRecovery, FileScanRecovery>();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, ScanRecoveryWorker>());
         return builder;

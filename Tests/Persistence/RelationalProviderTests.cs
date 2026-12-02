@@ -283,7 +283,8 @@ public sealed class RelationalProviderTests(ITestOutputHelper output)
         Assert.Equal(reference, Assert.Single(committed.References));
         Assert.Equal(MetadataOutcome.Blocked, (await worker.ApplyAsync(claim with
         {
-            OperationId = Guid.NewGuid(), ExpectedRevision = committed.Revision
+            OperationId = Guid.NewGuid(),
+            ExpectedRevision = committed.Revision
         })).Outcome);
     }
 

@@ -18,7 +18,7 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
     private readonly string _blobs;
     private readonly string _scopes;
     private readonly string _migrations;
-    private bool _scopeIndexAvailable;
+    private readonly RelationalMetadataQueries _queries;
     private bool _lookupsAvailable;
 
     public RelationalMetadataStore(RelationalConnectionSource source) : this(source, null)
@@ -28,6 +28,7 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
     private RelationalMetadataStore(RelationalConnectionSource source, DbTransaction? transaction)
     {
         _source = source;
+        _queries = new RelationalMetadataQueries(source, transaction);
         _transaction = transaction;
         _files = source.Settings.Table("files");
         _operations = source.Settings.Table("operations");
@@ -89,80 +90,27 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
     }
 
     public async Task<FileSnapshot?> FindAsync(Guid fileId, CancellationToken cancellationToken = default) =>
-        await WithConnectionAsync(connection => ReadFileAsync(connection, _transaction, fileId, cancellationToken),
-            cancellationToken);
+        await _queries.FindAsync(fileId, cancellationToken);
 
-    public async Task<IReadOnlyList<FileSnapshot>> FindManyAsync(IReadOnlyCollection<Guid> fileIds,
-        CancellationToken cancellationToken)
-    {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(fileIds.Count, 1000);
-        if (fileIds.Count == 0)
-            return [];
-
-        var parameters = fileIds.Distinct().Select((id, index) => (Name: $"id{index}", Value: (object)id.ToString("N")))
-            .ToArray();
-        var values = string.Join(", ", parameters.Select(parameter => $"@{parameter.Name}"));
-        return await WithConnectionAsync(connection => ReadPageAsync(connection,
-            $"SELECT payload FROM {_files} WHERE file_id IN ({values})", cancellationToken, parameters),
-            cancellationToken);
-    }
+    public async Task<IReadOnlyList<FileSnapshot>> FindManyAsync(
+        IReadOnlyCollection<Guid> fileIds, CancellationToken cancellationToken) =>
+        await _queries.FindManyAsync(fileIds, cancellationToken);
 
     public async Task<FileSnapshot?> FindUploadAsync(
-        string ownerScope, string idempotencyKey, CancellationToken cancellationToken = default)
-    {
-        var key = MetadataTransitions.UploadKey(ownerScope, idempotencyKey);
-        return await WithConnectionAsync(connection => ReadSnapshotAsync(connection, _transaction,
-            $"SELECT payload FROM {_files} WHERE upload_key = @key", key, cancellationToken), cancellationToken);
-    }
+        string ownerScope, string idempotencyKey, CancellationToken cancellationToken = default) =>
+        await _queries.FindUploadAsync(ownerScope, idempotencyKey, cancellationToken);
 
     public async Task<IReadOnlyList<FileSnapshot>> ListAsync(
-        Guid? after, int limit, CancellationToken cancellationToken = default)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 1000);
-
-        var sql = _source.Settings.Dialect.Limit(
-            $"SELECT payload FROM {_files} WHERE file_id > @after ORDER BY file_id");
-        return await WithConnectionAsync(connection => ReadPageAsync(connection, sql, cancellationToken,
-            ("after", after?.ToString("N") ?? string.Empty), ("limit", limit)), cancellationToken);
-    }
+        Guid? after, int limit, CancellationToken cancellationToken = default) =>
+        await _queries.ListAsync(after, limit, cancellationToken);
 
     public async Task<IReadOnlyList<FileSnapshot>> ListScopeAsync(
-        string ownerScope, Guid? after, int limit, CancellationToken cancellationToken = default)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 1000);
-        var owner = MetadataTransitions.ScopeKey(ownerScope);
+        string ownerScope, Guid? after, int limit, CancellationToken cancellationToken = default) =>
+        await _queries.ListScopeAsync(ownerScope, after, limit, cancellationToken);
 
-        return await WithConnectionAsync(async connection =>
-        {
-            if (!await HasScopeIndexAsync(connection, _transaction, cancellationToken))
-                throw new InvalidOperationException("Run the FileManager schema migration before querying owner scopes.");
-
-            var sql = _source.Settings.Dialect.Limit($"""
-                SELECT files.payload FROM {_scopes} scopes
-                JOIN {_files} files ON files.file_id = scopes.file_id
-                WHERE scopes.owner_key = @owner AND scopes.file_id > @after ORDER BY scopes.file_id
-                """);
-            return await ReadPageAsync(connection, sql, cancellationToken, ("owner", owner),
-                ("after", after?.ToString("N") ?? string.Empty), ("limit", limit));
-        }, cancellationToken);
-    }
-
-    public async Task<IReadOnlyList<FileSnapshot>> ListMatchingAsync(string ownerScope, MetadataLookup filter,
-        Guid? after, int limit, CancellationToken cancellationToken)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 1000);
-        var key = MetadataLookupKeys.For(ownerScope, filter);
-        var sql = _source.Settings.Dialect.Limit($"""
-            SELECT files.payload FROM {_source.Settings.Table("lookups")} lookup
-            JOIN {_files} files ON files.file_id = lookup.file_id
-            WHERE lookup.lookup_key = @key AND lookup.file_id > @after ORDER BY lookup.file_id
-            """);
-        return await WithConnectionAsync(connection => ReadPageAsync(connection, sql, cancellationToken,
-            ("key", key), ("after", after?.ToString("N") ?? string.Empty), ("limit", limit)), cancellationToken);
-    }
+    public async Task<IReadOnlyList<FileSnapshot>> ListMatchingAsync(
+        string ownerScope, MetadataLookup filter, Guid? after, int limit, CancellationToken cancellationToken) =>
+        await _queries.ListMatchingAsync(ownerScope, filter, after, limit, cancellationToken);
 
     public async Task<MetadataResult> ApplyAsync(MetadataCommand command, CancellationToken cancellationToken = default)
     {
@@ -172,7 +120,7 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
 
         try
         {
-            return await WithConnectionAsync(async connection =>
+            return await _source.UseAsync(_transaction, async connection =>
             {
                 if (_transaction is { } host)
                     return await ApplyWithinSavepointAsync(connection, host, command, fingerprint, cancellationToken);
@@ -185,7 +133,7 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
         }
         catch (DbException exception) when (dialect.IsUniqueViolation(exception))
         {
-            return await WithConnectionAsync(connection =>
+            return await _source.UseAsync(_transaction, connection =>
                 ReadReplayAsync(connection, _transaction, command, fingerprint, cancellationToken),
                 cancellationToken) ?? new(MetadataOutcome.Conflict, command.FileId);
         }
@@ -238,7 +186,7 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
         if (replay is not null)
             return replay;
 
-        var current = await ReadFileAsync(connection, transaction, command.FileId, cancellationToken);
+        var current = await _queries.ReadFileAsync(connection, transaction, command.FileId, cancellationToken);
         var (result, next) = MetadataTransitions.Apply(current, command);
         if (next is null)
         {
@@ -268,7 +216,7 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
         }
 
         if ((current is null || current.Upload.OwnerScope != next.Upload.OwnerScope) &&
-            await HasScopeIndexAsync(connection, transaction, cancellationToken))
+            await _queries.HasScopeIndexAsync(connection, transaction, cancellationToken))
         {
             await RelationalMetadataMigrator.WriteScopeAsync(connection, transaction, _scopes, fileId,
                 MetadataTransitions.ScopeKey(next.Upload.OwnerScope), cancellationToken);
@@ -329,49 +277,4 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
             : new(MetadataOutcome.Conflict, command.FileId);
     }
 
-    private async Task<FileSnapshot?> ReadFileAsync(
-        DbConnection connection, DbTransaction? transaction, Guid fileId, CancellationToken cancellationToken) =>
-        await ReadSnapshotAsync(connection, transaction, $"SELECT payload FROM {_files} WHERE file_id = @key",
-            fileId.ToString("N"), cancellationToken);
-
-    private static async Task<FileSnapshot?> ReadSnapshotAsync(
-        DbConnection connection, DbTransaction? transaction, string sql, string key, CancellationToken cancellationToken)
-    {
-        await using var command = Create(connection, transaction, sql, ("key", key));
-        return await command.ExecuteScalarAsync(cancellationToken) is string payload ? Deserialize(payload) : null;
-    }
-
-    private async Task<T> WithConnectionAsync<T>(Func<DbConnection, Task<T>> action, CancellationToken cancellationToken)
-    {
-        if (_transaction is null)
-            return await _source.UseAsync(action, cancellationToken);
-
-        var connection = _transaction.Connection ?? throw new InvalidOperationException("The host transaction has ended.");
-        return await action(connection);
-    }
-
-    private async Task<IReadOnlyList<FileSnapshot>> ReadPageAsync(DbConnection connection, string sql,
-        CancellationToken ct, params (string Name, object Value)[] parameters)
-    {
-        await using var command = Create(connection, _transaction, sql, parameters);
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        var results = new List<FileSnapshot>();
-        while (await reader.ReadAsync(ct))
-            results.Add(Deserialize(reader.GetString(0)));
-
-        return results;
-    }
-
-    private async Task<bool> HasScopeIndexAsync(DbConnection connection, DbTransaction? transaction, CancellationToken ct)
-    {
-        if (_scopeIndexAvailable)
-            return true;
-
-        var version = await RelationalMetadataMigrator.CurrentVersionAsync(connection, _migrations, ct, transaction);
-        _scopeIndexAvailable = version >= RelationalMetadataMigrator.ScopeIndexVersion;
-        return _scopeIndexAvailable;
-    }
-
-    private static FileSnapshot Deserialize(string payload) =>
-        JsonSerializer.Deserialize<FileSnapshot>(payload) ?? throw new InvalidDataException("Invalid file metadata snapshot.");
 }

@@ -28,6 +28,18 @@ internal sealed class RelationalConnectionSource
         _hostConnection is not null && ReferenceEquals(_hostConnection.Value, connection);
 
     internal async Task<T> UseAsync<T>(
+        DbTransaction? transaction,
+        Func<DbConnection, Task<T>> operation,
+        CancellationToken cancellationToken)
+    {
+        if (transaction is null)
+            return await UseAsync(operation, cancellationToken);
+
+        var connection = transaction.Connection ?? throw new InvalidOperationException("The host transaction has ended.");
+        return await operation(connection);
+    }
+
+    internal async Task<T> UseAsync<T>(
         Func<DbConnection, Task<T>> operation, CancellationToken cancellationToken)
     {
         if (_hostConnection is { } host)

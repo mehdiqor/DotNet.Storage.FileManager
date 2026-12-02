@@ -5,6 +5,7 @@ using FileManager.Application.Services.Files;
 using FileManager.Application.Services.Scanning;
 using FileManager.Domain.Enums;
 using FileManager.Domain.Exceptions;
+using FileManager.Framework.Extensions.Files;
 using FileManager.Infrastructure.Repositories;
 using Microsoft.Extensions.Logging;
 

@@ -7,6 +7,7 @@ using FileManager.Application.Services.Scanning;
 using FileManager.Application.Services.Uploads;
 using FileManager.Domain.Enums;
 using FileManager.Domain.Exceptions;
+using FileManager.Framework.Extensions.Files;
 using FileManager.Infrastructure.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 

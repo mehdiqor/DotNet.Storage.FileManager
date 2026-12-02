@@ -1,6 +1,6 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY Directory.Build.props README.md LICENSE ./
+COPY Directory.Build.props FilePorter.Version.props README.md LICENSE ./
 COPY Src/FileManager.csproj Src/
 COPY Adapters/FileManager.Storage.S3/FileManager.Storage.S3.csproj Adapters/FileManager.Storage.S3/
 COPY Samples/FileManager.Sample/FileManager.Sample.csproj Samples/FileManager.Sample/

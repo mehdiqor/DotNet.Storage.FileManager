@@ -4,10 +4,20 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 feed=$(cd "${1:?Pass the local package directory}" && pwd)
 source_url=${FM_NUGET_SOURCE:-https://api.nuget.org/v3/index.json}
+if [[ ${FM_REQUIRE_RUNTIME_MATRIX:-0} == 1 ]]; then
+    for variable in FM_POSTGRESQL FM_MYSQL FM_SQLSERVER FM_MONGODB; do
+        if [[ -z ${!variable:-} ]]; then
+            printf 'Missing %s for the runtime matrix.\n' "$variable" >&2
+            exit 1
+        fi
+    done
+fi
 work=$(mktemp -d)
 export NUGET_PACKAGES="$work/packages"
 
+trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/samples"
+cp "$root/FilePorter.Version.props" "$work/samples/"
 cp "$root/Samples/Adoption/AdoptionScenario.cs" "$root/Samples/Adoption/Directory.Build.props" "$work/samples/"
 for sample in Console Web Worker; do
     mkdir "$work/samples/$sample"

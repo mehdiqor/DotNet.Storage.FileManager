@@ -4,24 +4,25 @@ using Amazon;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
-using FileManager.Application.DTOs;
+using FileManager.Application.Contracts;
 using FileManager.Application.Interfaces;
-using FileManager.Common.Options;
 using FileManager.Domain.Exceptions;
 using Microsoft.Extensions.Options;
 
-namespace FileManager.Infrastructure.Services;
+namespace FileManager.Storage.S3;
 
 /// <summary>Streaming implementation of the S3 protocol, including compatible gateways.</summary>
-public sealed class S3Service : IObjectStorage, IDisposable
+internal sealed class S3Service : IObjectStorage, IDisposable
 {
     private readonly S3Options _options;
     private readonly IAmazonS3 _client;
+    private readonly bool _ownsClient;
 
     public S3Service(IOptions<S3Options> options)
     {
         _options = options.Value;
-        ArgumentException.ThrowIfNullOrWhiteSpace(_options.BucketName);
+        Validate(_options);
+        _ownsClient = true;
 
         var config = new AmazonS3Config
         {
@@ -34,17 +35,33 @@ public sealed class S3Service : IObjectStorage, IDisposable
             config.AuthenticationRegion = _options.Region;
         }
 
-        if (string.IsNullOrEmpty(_options.AccessKey) != string.IsNullOrEmpty(_options.SecretKey))
-            throw new ArgumentException("Supply both S3 credentials or use the AWS credential chain.", nameof(options));
-
         _client = string.IsNullOrEmpty(_options.AccessKey)
             ? new AmazonS3Client(config)
             : new AmazonS3Client(new BasicAWSCredentials(_options.AccessKey, _options.SecretKey), config);
     }
 
+    internal S3Service(S3Options options, IAmazonS3 client)
+    {
+        _options = options;
+        _client = client;
+    }
+
+    internal static void Validate(S3Options options)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(options.BucketName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(options.Region);
+        if (string.IsNullOrEmpty(options.AccessKey) != string.IsNullOrEmpty(options.SecretKey))
+            throw new ArgumentException("Supply both S3 credentials or use the AWS credential chain.", nameof(options));
+
+        if (!string.IsNullOrWhiteSpace(options.ServiceUrl) &&
+            (!Uri.TryCreate(options.ServiceUrl, UriKind.Absolute, out var endpoint) ||
+                endpoint.Scheme is not ("http" or "https")))
+            throw new ArgumentException("The S3 endpoint must be an absolute HTTP or HTTPS URL.", nameof(options));
+    }
+
     private string Bucket => _options.BucketName;
     public string Identity => _options.StoreIdentity ??
-        $"s3:{(_options.ServiceUrl.Length == 0 ? "aws" : _options.ServiceUrl.TrimEnd('/'))}/{Bucket}";
+        $"s3:{(string.IsNullOrWhiteSpace(_options.ServiceUrl) ? "aws" : _options.ServiceUrl.TrimEnd('/'))}/{Bucket}";
     public bool SupportsPrivateLinks => true;
 
     public async Task EnsureBucketAsync(CancellationToken cancellationToken = default)
@@ -189,26 +206,43 @@ public sealed class S3Service : IObjectStorage, IDisposable
     }
 
     public async Task<Uri> SignAsync(string key, ObjectLinkAccess access, DateTimeOffset expiresAt,
-        string? mediaType = null, CancellationToken cancellationToken = default, string? versionId = null)
+        string? mediaType = null, CancellationToken cancellationToken = default, string? versionId = null) =>
+        await SignCoreAsync(key, access, expiresAt, mediaType, null, cancellationToken, versionId);
+
+    public async Task<Uri> SignDownloadAsync(string key, DateTimeOffset expiresAt, string mediaType, string fileName,
+        CancellationToken cancellationToken = default, string? versionId = null) =>
+        await SignCoreAsync(key, ObjectLinkAccess.Read, expiresAt, mediaType, fileName, cancellationToken, versionId);
+
+    private async Task<Uri> SignCoreAsync(string key, ObjectLinkAccess access, DateTimeOffset expiresAt,
+        string? mediaType, string? fileName, CancellationToken cancellationToken, string? versionId)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var now = DateTimeOffset.UtcNow;
         if (expiresAt <= now || expiresAt > now.AddDays(7))
             throw new FileOperationException(FileError.Expired);
 
-        var url = await _client.GetPreSignedURLAsync(new GetPreSignedUrlRequest
+        var request = new GetPreSignedUrlRequest
         {
             BucketName = Bucket,
             Key = key,
             Verb = access == ObjectLinkAccess.Write ? HttpVerb.PUT : HttpVerb.GET,
-            Protocol = _options.ServiceUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            Protocol = _options.ServiceUrl?.StartsWith("http://", StringComparison.OrdinalIgnoreCase) == true
                 ? Protocol.HTTP
                 : Protocol.HTTPS,
             Expires = expiresAt.UtcDateTime,
             VersionId = versionId,
-            ContentType = mediaType
-        });
-        return new Uri(url);
+            ContentType = access == ObjectLinkAccess.Write ? mediaType : null
+        };
+        if (fileName is not null)
+        {
+            request.ResponseHeaderOverrides.ContentType = mediaType;
+            request.ResponseHeaderOverrides.ContentDisposition = new System.Net.Http.Headers.ContentDispositionHeaderValue("attachment")
+            {
+                FileNameStar = fileName
+            }.ToString();
+        }
+
+        return new Uri(await _client.GetPreSignedURLAsync(request));
     }
 
     public async Task DeleteVersionAsync(string key, string versionId, CancellationToken cancellationToken = default)
@@ -219,5 +253,9 @@ public sealed class S3Service : IObjectStorage, IDisposable
         }, cancellationToken);
     }
 
-    public void Dispose() => _client.Dispose();
+    public void Dispose()
+    {
+        if (_ownsClient)
+            _client.Dispose();
+    }
 }

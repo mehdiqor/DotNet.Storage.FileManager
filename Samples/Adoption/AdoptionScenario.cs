@@ -1,7 +1,6 @@
 using FileManager;
 using FileManager.Application.Interfaces;
 using FileManager.Storage.S3;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 internal static class AdoptionScenario
@@ -10,12 +9,15 @@ internal static class AdoptionScenario
 
     internal static void Configure(FileManagerBuilder files)
     {
-        var storage = new ConfigurationManager();
-        storage["ServiceUrl"] = Environment.GetEnvironmentVariable("FM_S3_URL");
-        storage["BucketName"] = Environment.GetEnvironmentVariable("FM_S3_BUCKET") ?? "files";
-        storage["AccessKey"] = Environment.GetEnvironmentVariable("FM_S3_ACCESS");
-        storage["SecretKey"] = Environment.GetEnvironmentVariable("FM_S3_SECRET");
-        storage["ForcePathStyle"] = "true";
+        var storage = new S3Options
+        {
+            ServiceUrl = Environment.GetEnvironmentVariable("FM_S3_URL") ?? string.Empty,
+            BucketName = Environment.GetEnvironmentVariable("FM_S3_BUCKET") ?? "files",
+            AccessKey = Environment.GetEnvironmentVariable("FM_S3_ACCESS") ?? string.Empty,
+            SecretKey = Environment.GetEnvironmentVariable("FM_S3_SECRET") ?? string.Empty,
+            ForcePathStyle = true
+        };
+
         files.UseS3(storage).UseAuthorization<SamplePolicy>().ConfigureUploads(options => options.Purposes.Add(
             "sample", new(1024 * 1024, new HashSet<string> { "application/octet-stream" })));
     }

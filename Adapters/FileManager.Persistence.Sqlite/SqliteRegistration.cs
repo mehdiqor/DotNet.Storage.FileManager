@@ -1,5 +1,3 @@
-using System.Data;
-using System.Data.Common;
 using FileManager.Persistence.Relational;
 using Microsoft.Data.Sqlite;
 
@@ -27,18 +25,4 @@ public static class SqliteRegistration
         SQLitePCL.Batteries_V2.Init();
         return builder.UseHostRelationalConnection(new SqliteDialect(), resolveConnection, options);
     }
-}
-
-internal sealed class SqliteDialect : RelationalDialect
-{
-    public override string PayloadType => "text";
-    public override IsolationLevel WriteIsolation => IsolationLevel.Serializable;
-
-    public override string KeyType(int length) => "text COLLATE BINARY";
-
-    public override bool IsUniqueViolation(DbException exception) =>
-        exception is SqliteException { SqliteExtendedErrorCode: 1555 or 2067 };
-
-    public override bool IsRetryable(DbException exception) =>
-        exception is SqliteException { SqliteErrorCode: 5 or 6 };
 }

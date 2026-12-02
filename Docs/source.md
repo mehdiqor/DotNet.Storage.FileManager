@@ -1,6 +1,6 @@
-# FileManager SDK for .NET 10
+# FilePorter SDK for .NET 10
 
-FileManager is a public NuGet SDK for .NET applications that manage files. A developer should be able to install the core and the adapters they need, register them in the host’s dependency injection (DI) container, and upload, attach and read a file using the same public API across providers. This is the specification for the planned release.
+FilePorter is a public NuGet SDK for .NET applications that manage files. A developer should be able to install the core and the adapters they need, register them in the host’s dependency injection (DI) container, and upload, attach and read a file using the same public API across providers. This is the specification for the planned release.
 
 ## Product boundary
 
@@ -49,13 +49,13 @@ Each metadata provider supports durable idempotency, conditional updates, refere
 
 | ID | Public behavior | Evidence required for release |
 | --- | --- | --- |
-| F01 | Stream uploads accept non-seekable input, caller-scoped idempotency, purpose limits, filename and signature checks, server-computed SHA-256 and cancellation. | A replay returns the original ID. Changed content conflicts. Memory remains bounded and partial writes are recoverable. |
-| F02 | Direct upload sessions expose stable IDs, expiry, independent main/thumbnail targets, metadata edits and selective replacement. Explicit completion, storage notification and polling converge. | Reorder and repeat callbacks. Check exact declared length independently of the maximum. Mismatches never publish invalid content. |
+| F01 | Stream uploads and selective stream replacements accept non-seekable input, caller-scoped idempotency, purpose limits, filename and signature checks, server-computed SHA-256 and cancellation. | A replay returns the original ID. Changed content conflicts. Memory remains bounded and partial writes are recoverable. |
+| F02 | Direct upload sessions expose stable IDs, expiry, independent main/thumbnail targets, metadata edits and selective replacement. Explicit completion, storage notification and polling converge. A canceled session stops publication of unfinished targets. | Reorder and repeat callbacks. Check exact declared length independently of the maximum. Mismatches never publish invalid content. |
 | F03 | Verified bytes may be reused within the permitted scope, provider and policy. Logical files retain separate identities, access and lifetimes. | Race identical uploads and delete one reference. The other file stays readable. Client-provided hashes alone never authorize reuse. |
 | F04 | Read metadata, single/batch files, linked files and pending/status queries. Support authorized key/hash lookup, existence, streaming downloads, expiring links and HTTP byte ranges. | Check access, storage length, 200/206/416, cancellation, safe filename, response headers, stream disposal and provider-specific link expiry. |
 | F05 | Attach, detach and replace file sets on host records, transfer or remove an owner scope, and perform authorized or trusted bulk deletion. | Host-owned transactions make a record and its attachment visible together. Rollback, cleanup races and replay retain referential integrity. |
 | F06 | When an enabled malware scanner is unavailable, allow authorized reads of otherwise valid bytes and mark them Unscanned. Automatically rescan those bytes after recovery. | Test restart, concurrent workers, replacement and shared content. Clean keeps availability. Infected quarantines affected content, invalidates caches and blocks new reads and links. |
-| F07 | Process eligible media under configurable schedules and resource limits. Switch to a verified smaller representation under the same logical file ID. | Verify content fidelity, minimum savings, lease recovery, original fallback and delayed cleanup. |
+| F07 | Process eligible media under configurable schedules and resource limits. Switch to a verified smaller representation under the same logical file ID. Preserve the format by default and require separate host approval by purpose for conversion. | Verify content fidelity, minimum savings, lease recovery, original fallback and delayed cleanup. |
 | F08 | Expose lifecycle events to interested hosts. A host can ignore events, handle them locally or forward them using an integration it owns. | A host with zero handlers can complete the whole file lifecycle. Subscribed hosts see versioned events only for committed changes. |
 | F09 | Support storage health, selection, bulk operations, signed URL capabilities, reconciliation, expired sessions and resumable migration across providers and buckets. | Verify copies by content, keep resumable progress and recheck references before optional removal at the source. |
 | F10 | Provide a tested import guide for generic historical records. | Preserve file IDs, attachments, thumbnail links, active representation, ownership and real scan state. Run import examples twice on fixtures. |

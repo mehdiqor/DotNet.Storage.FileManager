@@ -1,7 +1,9 @@
-using FileManager.Events;
+using FileManager.Domain.Exceptions;
 using System.Data;
 using System.Data.Common;
 using System.Text.Json;
+using FileManager.Application.Services.Events;
+using FileManager.Infrastructure.Repositories;
 using static FileManager.Persistence.Relational.RelationalCommands;
 
 namespace FileManager.Persistence.Relational;
@@ -17,6 +19,7 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
     private readonly string _scopes;
     private readonly string _migrations;
     private bool _scopeIndexAvailable;
+    private bool _lookupsAvailable;
 
     public RelationalMetadataStore(RelationalConnectionSource source) : this(source, null)
     {
@@ -53,9 +56,56 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
         return new RelationalMetadataStore(_source, transaction);
     }
 
+    public async Task FenceReferenceAsync(string ownerScope, HostReference reference, CancellationToken cancellationToken)
+    {
+        if (_transaction?.Connection is not { } connection)
+            throw new InvalidOperationException("Enlist the metadata store in the host transaction first.");
+
+        var table = _source.Settings.Table("reference_slots");
+        var key = MetadataTransitions.ReferenceKey(ownerScope, reference);
+        await using var read = Create(connection, _transaction,
+            $"SELECT revision FROM {table} WHERE slot_key = @key", ("key", key));
+        var revision = await read.ExecuteScalarAsync(cancellationToken);
+        try
+        {
+            if (revision is null)
+            {
+                await ExecuteAsync(connection, _transaction, cancellationToken,
+                    $"INSERT INTO {table} (slot_key, revision) VALUES (@key, 1)", ("key", key));
+                return;
+            }
+
+            var changed = await ExecuteAsync(connection, _transaction, cancellationToken,
+                $"UPDATE {table} SET revision = revision + 1 WHERE slot_key = @key AND revision = @revision",
+                ("key", key), ("revision", revision));
+            if (changed != 1)
+                throw new FileOperationException(FileError.Conflict);
+        }
+        catch (DbException exception) when (_source.Settings.Dialect.IsUniqueViolation(exception) ||
+            _source.Settings.Dialect.IsRetryable(exception))
+        {
+            throw new MetadataRetryException(exception);
+        }
+    }
+
     public async Task<FileSnapshot?> FindAsync(Guid fileId, CancellationToken cancellationToken = default) =>
         await WithConnectionAsync(connection => ReadFileAsync(connection, _transaction, fileId, cancellationToken),
             cancellationToken);
+
+    public async Task<IReadOnlyList<FileSnapshot>> FindManyAsync(IReadOnlyCollection<Guid> fileIds,
+        CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(fileIds.Count, 1000);
+        if (fileIds.Count == 0)
+            return [];
+
+        var parameters = fileIds.Distinct().Select((id, index) => (Name: $"id{index}", Value: (object)id.ToString("N")))
+            .ToArray();
+        var values = string.Join(", ", parameters.Select(parameter => $"@{parameter.Name}"));
+        return await WithConnectionAsync(connection => ReadPageAsync(connection,
+            $"SELECT payload FROM {_files} WHERE file_id IN ({values})", cancellationToken, parameters),
+            cancellationToken);
+    }
 
     public async Task<FileSnapshot?> FindUploadAsync(
         string ownerScope, string idempotencyKey, CancellationToken cancellationToken = default)
@@ -97,6 +147,21 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
             return await ReadPageAsync(connection, sql, cancellationToken, ("owner", owner),
                 ("after", after?.ToString("N") ?? string.Empty), ("limit", limit));
         }, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<FileSnapshot>> ListMatchingAsync(string ownerScope, MetadataLookup filter,
+        Guid? after, int limit, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 1000);
+        var key = MetadataLookupKeys.For(ownerScope, filter);
+        var sql = _source.Settings.Dialect.Limit($"""
+            SELECT files.payload FROM {_source.Settings.Table("lookups")} lookup
+            JOIN {_files} files ON files.file_id = lookup.file_id
+            WHERE lookup.lookup_key = @key AND lookup.file_id > @after ORDER BY lookup.file_id
+            """);
+        return await WithConnectionAsync(connection => ReadPageAsync(connection, sql, cancellationToken,
+            ("key", key), ("after", after?.ToString("N") ?? string.Empty), ("limit", limit)), cancellationToken);
     }
 
     public async Task<MetadataResult> ApplyAsync(MetadataCommand command, CancellationToken cancellationToken = default)
@@ -207,6 +272,17 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
         {
             await RelationalMetadataMigrator.WriteScopeAsync(connection, transaction, _scopes, fileId,
                 MetadataTransitions.ScopeKey(next.Upload.OwnerScope), cancellationToken);
+        }
+
+        _lookupsAvailable = _lookupsAvailable || await RelationalMetadataMigrator.CurrentVersionAsync(
+            connection, _migrations, cancellationToken, transaction) >= RelationalMetadataMigrator.LookupVersion;
+        if (_lookupsAvailable)
+        {
+            var previous = current is null ? [] : MetadataLookupKeys.For(current).ToHashSet(StringComparer.Ordinal);
+            var keys = MetadataLookupKeys.For(next).ToHashSet(StringComparer.Ordinal);
+            if (!previous.SetEquals(keys))
+                await RelationalMetadataMigrator.WriteLookupsAsync(connection, transaction,
+                    _source.Settings.Table("lookups"), fileId, keys, cancellationToken, previous);
         }
 
         var blob = MetadataTransitions.NewBlob(command);

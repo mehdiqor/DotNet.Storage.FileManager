@@ -1,12 +1,14 @@
 using System.Data.Common;
 using System.Text.Json;
+using FileManager.Infrastructure.Repositories;
 using static FileManager.Persistence.Relational.RelationalCommands;
 
 namespace FileManager.Persistence.Relational;
 
 internal sealed class RelationalMetadataMigrator(RelationalConnectionSource source) : IRelationalMetadataMigrator
 {
-    private const int LatestVersion = 4;
+    private const int LatestVersion = 6;
+    internal const int LookupVersion = 6;
     internal const int ScopeIndexVersion = 3;
 
     public async Task MigrateAsync(int? targetVersion = null, CancellationToken cancellationToken = default)
@@ -38,6 +40,9 @@ internal sealed class RelationalMetadataMigrator(RelationalConnectionSource sour
 
                 if (version == ScopeIndexVersion)
                     await BackfillScopeAsync(connection, settings, cancellationToken);
+
+                if (version == LookupVersion)
+                    await BackfillLookupsAsync(connection, settings, cancellationToken);
 
                 await ExecuteAsync(connection, null, cancellationToken,
                     $"INSERT INTO {migrations} (version) VALUES (@version)", ("version", version));
@@ -85,6 +90,51 @@ internal sealed class RelationalMetadataMigrator(RelationalConnectionSource sour
 
             cursor = page[^1].Id;
         }
+    }
+
+    private static async Task BackfillLookupsAsync(DbConnection connection, RelationalSettings settings, CancellationToken ct)
+    {
+        var table = settings.Table("lookups");
+        var query = settings.Dialect.Limit(
+            $"SELECT payload FROM {settings.Table("files")} WHERE file_id > @after ORDER BY file_id");
+        var cursor = string.Empty;
+        while (true)
+        {
+            var page = new List<FileSnapshot>(100);
+            await using (var command = Create(connection, null, query, ("after", cursor), ("limit", 100)))
+            await using (var reader = await command.ExecuteReaderAsync(ct))
+            {
+                while (await reader.ReadAsync(ct))
+                    page.Add(JsonSerializer.Deserialize<FileSnapshot>(reader.GetString(0))
+                        ?? throw new InvalidDataException("Invalid file metadata snapshot."));
+            }
+
+            foreach (var file in page)
+                await WriteLookupsAsync(connection, null, table, file.Id.ToString("N"),
+                    MetadataLookupKeys.For(file).ToHashSet(StringComparer.Ordinal), ct);
+
+            if (page.Count < 100)
+                return;
+
+            cursor = page[^1].Id.ToString("N");
+        }
+    }
+
+    internal static async Task WriteLookupsAsync(DbConnection connection, DbTransaction? transaction,
+        string table, string id, IReadOnlySet<string> keys, CancellationToken ct, IReadOnlySet<string>? previous = null)
+    {
+        if (previous is null)
+            await ExecuteAsync(connection, transaction, ct, $"DELETE FROM {table} WHERE file_id = @id", ("id", id));
+        else
+        {
+            foreach (var key in previous.Except(keys))
+                await ExecuteAsync(connection, transaction, ct,
+                    $"DELETE FROM {table} WHERE lookup_key = @key AND file_id = @id", ("key", key), ("id", id));
+        }
+
+        foreach (var key in previous is null ? keys : keys.Except(previous))
+            await ExecuteAsync(connection, transaction, ct,
+                $"INSERT INTO {table} (lookup_key, file_id) VALUES (@key, @id)", ("key", key), ("id", id));
     }
 
     internal static async Task WriteScopeAsync(DbConnection connection, DbTransaction? transaction,
@@ -143,6 +193,24 @@ internal sealed class RelationalMetadataMigrator(RelationalConnectionSource sour
                 position_id {hash} NOT NULL PRIMARY KEY,
                 revision BIGINT NOT NULL,
                 payload {payload} NOT NULL
+                """);
+        }
+
+        if (version == 5)
+        {
+            yield return dialect.CreateTable(settings.Table("reference_slots"), $"""
+                slot_key {hash} NOT NULL PRIMARY KEY,
+                revision BIGINT NOT NULL
+                """);
+        }
+
+        if (version == LookupVersion)
+        {
+            yield return dialect.CreateTable(settings.Table("lookups"), $"""
+                lookup_key {hash} NOT NULL,
+                file_id {id} NOT NULL,
+                PRIMARY KEY (lookup_key, file_id),
+                FOREIGN KEY (file_id) REFERENCES {settings.Table("files")} (file_id)
                 """);
         }
 

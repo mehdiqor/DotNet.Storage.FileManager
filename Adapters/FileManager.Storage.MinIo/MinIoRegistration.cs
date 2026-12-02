@@ -1,9 +1,7 @@
 using FileManager.Application.Interfaces;
-using FileManager.Common.Options;
-using FileManager.Infrastructure.Services;
+using FileManager.Storage.S3;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace FileManager.Storage.MinIo;
 
@@ -12,25 +10,35 @@ public static class MinIoRegistration
 {
     public static IServiceCollection AddFileManagerMinIo(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<MinIoOptions>(configuration);
-        services.AddSingleton<IObjectStorage>(provider =>
-        {
-            var options = provider.GetRequiredService<IOptions<MinIoOptions>>().Value;
-            var endpoint = options.Endpoint.Contains("://", StringComparison.Ordinal)
-                ? options.Endpoint
-                : $"{(options.UseSsl ? "https" : "http")}://{options.Endpoint}";
-            return new S3Service(Options.Create(new S3Options
-            {
-                ServiceUrl = endpoint,
-                AccessKey = options.AccessKey,
-                SecretKey = options.SecretKey,
-                BucketName = options.BucketName,
-                Region = options.Region ?? "us-east-1",
-                StoreIdentity = options.StoreIdentity,
-                ForcePathStyle = true
-            }));
-        });
+        ArgumentNullException.ThrowIfNull(configuration);
+        return Register(services, configuration.Get<MinIoOptions>() ?? new MinIoOptions());
+    }
 
+    /// <summary>Selects MinIO from typed options.</summary>
+    public static FileManagerBuilder UseMinIo(this FileManagerBuilder builder, MinIoOptions options)
+    {
+        Register(builder.Services, options);
+        return builder;
+    }
+
+    private static IServiceCollection Register(IServiceCollection services, MinIoOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentException.ThrowIfNullOrWhiteSpace(options.Endpoint);
+        var endpoint = options.Endpoint.Contains("://", StringComparison.Ordinal)
+            ? options.Endpoint
+            : $"{(options.UseSsl ? "https" : "http")}://{options.Endpoint}";
+        var settings = new S3Options
+        {
+            ServiceUrl = endpoint,
+            AccessKey = options.AccessKey,
+            SecretKey = options.SecretKey,
+            BucketName = options.BucketName,
+            Region = options.Region ?? "us-east-1",
+            StoreIdentity = options.StoreIdentity,
+            ForcePathStyle = true
+        };
+        services.AddSingleton<IObjectStorage>(_ => S3Registration.CreateStorage(settings));
         return services;
     }
 

@@ -1,4 +1,4 @@
-namespace FileManager.Common.Options;
+namespace FileManager.Processing.ClamAv;
 
 public sealed class ClamAvOptions
 {

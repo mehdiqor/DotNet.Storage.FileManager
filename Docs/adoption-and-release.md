@@ -1,6 +1,6 @@
 # Adopt and verify the preview
 
-Use the `DotNet.Storage.FileManager` package family. Install a metadata and storage adapter. Add optional HTTP, scanner, or media packages according to the host's needs. The sample projects under [Samples/Adoption](../Samples/Adoption) use only package references.
+Use the `FilePorter` package family. Install a metadata and storage adapter. Add optional HTTP, scanner, or media packages according to the host's needs. The sample projects under [Samples/Adoption](../Samples/Adoption) use only package references.
 
 ```sh
 dotnet pack FileManager.sln -c Release -o /tmp/filemanager-feed -warnaserror -p:WarnOnPackingNonPackableProject=false
@@ -8,7 +8,7 @@ python3 Scripts/inspect-packages.py /tmp/filemanager-feed
 bash Scripts/verify-adoption.sh /tmp/filemanager-feed
 ```
 
-Set `FM_S3_URL`, `FM_S3_BUCKET`, `FM_S3_ACCESS` and `FM_S3_SECRET` for a disposable private S3-compatible bucket. Use `FM_CREATE_BUCKET=1` when the disposable host may provision it. Set `FM_POSTGRESQL`, `FM_MYSQL`, `FM_SQLSERVER` and `FM_MONGODB` for the full console matrix. Optionally select a disposable namespace with `FM_TABLE_PREFIX` or `FM_MONGO_DATABASE`. SQLite uses a temporary file. `FM_NUGET_SOURCE` can select an organization mirror for third-party dependencies. The verification script uses a fresh directory, local feed and fresh NuGet cache.
+Set `FM_S3_URL`, `FM_S3_BUCKET`, `FM_S3_ACCESS` and `FM_S3_SECRET` for a disposable private S3-compatible bucket. Use `FM_CREATE_BUCKET=1` when the disposable host may provision it. Set `FM_REQUIRE_RUNTIME_MATRIX=1` for release verification to require all live runtime scenarios. Set `FM_POSTGRESQL`, `FM_MYSQL`, `FM_SQLSERVER` and `FM_MONGODB` for the full console matrix. Optionally select a disposable namespace with `FM_TABLE_PREFIX` or `FM_MONGO_DATABASE`. SQLite uses a temporary file. `FM_NUGET_SOURCE` can select an organization mirror for third-party dependencies. The verification script uses a fresh directory, local feed and fresh NuGet cache.
 
 The console package install switches its metadata reference with `-p:FileManagerProvider=Sqlite|PostgreSql|MySql|SqlServer|MongoDb` and reuses the same upload and suffix-read scenario. The Web sample configures the optional HTTP package and verifies a native host record and reference commit. To run it interactively, configure `FM_SAMPLE_TOKEN` for its local demonstration auth scheme. The Worker registers an independent audit subscriber. Use `--verify` to execute its local audit scenario and exit.
 
@@ -21,4 +21,4 @@ The console package install switches its metadata reference with `-p:FileManager
 
 ## Maintainer release checks
 
-The upstream project declares MIT. The public NuGet family uses the repository-specific prefix because the short `FileManager` ID is registered to another owner. Gallery pages for all 13 planned IDs returned 404 during preview validation. Before publication, verify ownership and availability again and build the approved version from a clean release commit so Source Link points to published source. Review artifact hashes, manifests, symbols, and the sample matrix. Use an authorized NuGet publishing identity and a short-lived scoped credential injected by a secret store. Publish the exact reviewed artifacts to the approved feed and verify restore, owner, version, license and symbols from the public gallery. [Upstream project and license declaration](https://github.com/mehdiqor/DotNet.Storage.FileManager#license) · [NuGet package authoring guidance](https://learn.microsoft.com/en-us/nuget/create-packages/package-authoring-best-practices)
+The upstream project declares MIT. The public NuGet family uses the `FilePorter` ID and prefix. The NuGet exact-ID feed returned no versions for the 13 planned IDs on 2 December 2026. Before publication, verify ownership and availability again and build the approved version from a clean release commit so Source Link points to published source. Review artifact hashes, manifests, symbols, and the sample matrix. Use an authorized NuGet publishing identity and a short-lived scoped credential injected by a secret store. Publish the exact reviewed artifacts to the approved feed and verify restore, owner, version, license and symbols from the public gallery. [Upstream project and license declaration](https://github.com/mehdiqor/DotNet.Storage.FileManager#license) · [NuGet package authoring guidance](https://learn.microsoft.com/en-us/nuget/create-packages/package-authoring-best-practices)

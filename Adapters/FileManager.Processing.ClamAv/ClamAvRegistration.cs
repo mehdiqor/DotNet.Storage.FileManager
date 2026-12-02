@@ -1,7 +1,6 @@
+using FileManager.Application.Contracts.Scanning;
 using FileManager.Application.Interfaces;
-using FileManager.Common.Options;
-using FileManager.Infrastructure.Services;
-using FileManager.Scanning;
+using FileManager.Application.Services.Scanning;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 

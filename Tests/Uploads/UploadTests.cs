@@ -1,11 +1,12 @@
-using FileManager.Operations;
-using FileManager.Common.Options;
-using FileManager.Infrastructure.Services;
-using Microsoft.Extensions.Options;
-using FileManager.Application.DTOs;
+using FileManager.Application.Contracts;
+using FileManager.Application.Contracts.Operations;
+using FileManager.Application.Contracts.Uploads;
 using FileManager.Application.Interfaces;
+using FileManager.Application.Interfaces.Operations;
+using FileManager.Application.Interfaces.Uploads;
+using FileManager.Application.Services.Operations;
 using FileManager.Domain.Exceptions;
-using FileManager.Persistence;
+using FileManager.Infrastructure.Repositories;
 using FileManager.Persistence.Sqlite;
 using FileManager.Persistence.MongoDb;
 using MongoDB.Driver;
@@ -13,7 +14,6 @@ using FileManager.Persistence.Relational;
 using FileManager.Storage.MinIo;
 using FileManager.Storage.S3;
 using FileManager.Storage.SeaweedFs;
-using FileManager.Uploads;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -52,12 +52,13 @@ public sealed class UploadTests
         config["AccessKey"] = "fmtestuser";
         config["SecretKey"] = "fmtestpassword";
         config["BucketName"] = $"fm-{Guid.NewGuid():N}";
-        using var target = new S3Service(Options.Create(new S3Options
+        var target = S3Registration.CreateStorage(new S3Options
         {
             ServiceUrl = Environment.GetEnvironmentVariable(Gateway) ?? throw new InvalidOperationException("Set fixture endpoint."),
             AccessKey = "fmtestuser", SecretKey = "fmtestpassword", BucketName = $"fm-{Guid.NewGuid():N}",
             ForcePathStyle = true, StoreIdentity = "fixture-target"
-        }));
+        });
+        using var targetLifetime = Assert.IsAssignableFrom<IDisposable>(target);
         await using var catalog = await UploadCatalog.CreateAsync(files =>
             files.UseMinIo(config).AddStorageLocation(_ => target), useMongo: true);
         await using var scope = catalog.Provider.CreateAsyncScope();
@@ -231,6 +232,18 @@ public sealed class UploadTests
         await Task.Delay(TimeSpan.FromSeconds(5));
         using var expired = await client.GetAsync(link);
         Assert.False(expired.IsSuccessStatusCode);
+
+        var cancelled = await resumed.BeginReplacementAsync(Actor, file.Id,
+            new(Guid.NewGuid(), Thumbnail: new(MediaType, 4)));
+        var cancelledTarget = Assert.Single(cancelled.Targets);
+        await resumed.CancelSessionAsync(Actor, file.Id, cancelled.SessionId);
+        await resumed.CancelSessionAsync(Actor, file.Id, cancelled.SessionId);
+        var status = await resumed.GetSessionAsync(Actor, file.Id, cancelled.SessionId);
+        Assert.True(status.Canceled);
+        Assert.Null(Assert.Single(status.Targets).Url);
+        await PutAsync(client, cancelledTarget, [21, 22, 23, 24]);
+        Assert.Equal(FileError.Expired, (await Assert.ThrowsAsync<FileOperationException>(() =>
+            resumed.CompleteAsync(Actor, file.Id, cancelled.SessionId, cancelledTarget.Id))).Code);
 
         var replacement = await resumed.BeginReplacementAsync(Actor, file.Id,
             new(Guid.NewGuid(), Main: new(MediaType, 4)));

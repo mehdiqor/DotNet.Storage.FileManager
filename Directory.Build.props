@@ -1,10 +1,13 @@
 <Project>
+  <Import Project="FilePorter.Version.props" />
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>2.0.0-preview.2</Version>
-    <PackageId>DotNet.Storage.$(MSBuildProjectName)</PackageId>
+    <Version>$(FilePorterVersion)</Version>
+    <PackageId>$([System.String]::Copy('$(MSBuildProjectName)').Replace('FileManager', 'FilePorter'))</PackageId>
+    <Title>$(PackageId) – File Management for .NET</Title>
+    <PackageTags>file-management;file-storage;file-upload;streaming;presigned-url;attachments</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/mehdiqor/DotNet.Storage.FileManager</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -17,6 +20,7 @@
     <NoWarn>$(NoWarn);1591</NoWarn>
     <Authors>Mehdi Ghorbani</Authors>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <EnablePackageValidation Condition="'$(PackageValidationBaselineVersion)' != ''">true</EnablePackageValidation>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>

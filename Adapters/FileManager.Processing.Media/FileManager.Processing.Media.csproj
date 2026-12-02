@@ -5,4 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="../../Src/FileManager.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="FileManager.Tests" />
+  </ItemGroup>
 </Project>

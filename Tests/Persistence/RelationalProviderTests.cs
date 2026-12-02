@@ -1,5 +1,5 @@
 using System.Data.Common;
-using FileManager.Persistence;
+using FileManager.Infrastructure.Repositories;
 using FileManager.Persistence.MySql;
 using FileManager.Persistence.PostgreSql;
 using FileManager.Persistence.Relational;
@@ -153,7 +153,7 @@ public sealed class RelationalProviderTests(ITestOutputHelper output)
             await db.OpenAsync();
             foreach (var catalog in new[] { qualifiedPrefix, $"{qualifiedPrefix}_new" })
             {
-                foreach (var table in new[] { "host", "event_positions", "events", "blobs", "operations", "scopes", "files", "migrations" })
+                foreach (var table in new[] { "host", "event_positions", "events", "blobs", "operations", "scopes", "lookups", "reference_slots", "files", "migrations" })
                 {
                     await ExecuteAsync(db, null, $"DROP TABLE IF EXISTS {catalog}_{table}");
                 }
@@ -209,6 +209,7 @@ public sealed class RelationalProviderTests(ITestOutputHelper output)
         {
             await ExecuteAsync(connection, transaction, $"INSERT INTO {hostTable} (id) VALUES (1)");
             var enlisted = store.Enlist(transaction);
+            await enlisted.FenceReferenceAsync(file.Upload.OwnerScope, reference);
             Assert.Equal(MetadataOutcome.Applied, (await enlisted.ApplyAsync(attach)).Outcome);
             Assert.Equal(reference, Assert.Single((await enlisted.FindAsync(file.Id))?.References ?? []));
             await transaction.RollbackAsync();
@@ -217,11 +218,13 @@ public sealed class RelationalProviderTests(ITestOutputHelper output)
         Assert.Equal(0, Convert.ToInt32(await ScalarAsync(connection, null, $"SELECT COUNT(*) FROM {eventTable} WHERE event_id = '{message.Id:N}'")));
         Assert.Equal(0, Convert.ToInt32(await ScalarAsync(connection, null, $"SELECT COUNT(*) FROM {hostTable}")));
         Assert.Empty((await store.FindAsync(file.Id))?.References ?? []);
+        Assert.Equal(0, Convert.ToInt32(await ScalarAsync(connection, null, $"SELECT COUNT(*) FROM {prefix}_reference_slots")));
 
         await using (var transaction = await connection.BeginTransactionAsync())
         {
             await ExecuteAsync(connection, transaction, $"INSERT INTO {hostTable} (id) VALUES (1)");
             var enlisted = store.Enlist(transaction);
+            await enlisted.FenceReferenceAsync(file.Upload.OwnerScope, reference);
             Assert.Equal(MetadataOutcome.Applied, (await enlisted.ApplyAsync(attach)).Outcome);
 
             // Appending a duplicate event fails after the file update. The savepoint
@@ -241,6 +244,9 @@ public sealed class RelationalProviderTests(ITestOutputHelper output)
         var committed = Assert.IsType<FileSnapshot>(await reader.FindAsync(file.Id));
         Assert.Equal(3, committed.Revision);
         Assert.Equal(reference, Assert.Single(committed.References));
+        Assert.Equal(file.Id, Assert.Single(await reader.ListMatchingAsync(file.Upload.OwnerScope,
+            new(Reference: reference), null, 10)).Id);
+        Assert.Equal(file.Id, Assert.Single(await reader.FindManyAsync([file.Id, Guid.NewGuid()])).Id);
         Assert.Equal(MetadataOutcome.Replayed, (await reader.ApplyAsync(attach)).Outcome);
 
         await VerifyHostCleanupRaceAsync(store, reader, connection, hostTable);

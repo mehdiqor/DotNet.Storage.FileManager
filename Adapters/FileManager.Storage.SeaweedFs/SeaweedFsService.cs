@@ -2,16 +2,15 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
-using FileManager.Application.DTOs;
+using FileManager.Application.Contracts;
 using FileManager.Application.Interfaces;
-using FileManager.Common.Options;
 using FileManager.Domain.Exceptions;
 using Microsoft.Extensions.Options;
 
-namespace FileManager.Infrastructure.Services;
+namespace FileManager.Storage.SeaweedFs;
 
 /// <summary>Server-side file access through the private SeaweedFS filer.</summary>
-public sealed class SeaweedFsService : IObjectStorage, IDisposable
+internal sealed class SeaweedFsService : IObjectStorage, IDisposable
 {
     private readonly HttpClient _client;
     private readonly string _root;
@@ -66,7 +65,10 @@ public sealed class SeaweedFsService : IObjectStorage, IDisposable
             response.Headers.ETag?.ToString(), MediaType: response.Content.Headers.ContentType?.MediaType);
     }
 
-    public async Task PutAsync(string key, Stream content, long length, string mediaType,
+    public async Task PutAsync(string key,
+        Stream content,
+        long length,
+        string mediaType,
         CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Put, PathFor(key));
@@ -77,7 +79,9 @@ public sealed class SeaweedFsService : IObjectStorage, IDisposable
         response.EnsureSuccessStatusCode();
     }
 
-    public async Task<StorageRead> OpenAsync(string key, ObjectRange? range = null, StoredObject? expected = null,
+    public async Task<StorageRead> OpenAsync(string key,
+        ObjectRange? range = null,
+        StoredObject? expected = null,
         CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, PathFor(key));
@@ -95,8 +99,8 @@ public sealed class SeaweedFsService : IObjectStorage, IDisposable
             response.EnsureSuccessStatusCode();
             var received = response.Content.Headers.ContentRange;
             if ((range is { } part && (response.StatusCode != HttpStatusCode.PartialContent ||
-                                      received?.From != part.Start || received?.To != part.End ||
-                                      (expected is { } total && received?.Length != total.Length))) ||
+                                       received?.From != part.Start || received?.To != part.End ||
+                                       (expected is { } total && received?.Length != total.Length))) ||
                 ((range?.Length ?? expected?.Length) is { } length && response.Content.Headers.ContentLength != length) ||
                 (expected?.ETag is { } expectedTag && response.Headers.ETag?.ToString() != expectedTag))
                 throw new FileOperationException(FileError.LengthMismatch);
@@ -168,16 +172,19 @@ public sealed class SeaweedFsService : IObjectStorage, IDisposable
                 }
 
                 cursor = listing?.ShouldDisplayLoadMore == true &&
-                    !string.IsNullOrEmpty(listing.LastFileName) && listing.LastFileName != cursor
+                         !string.IsNullOrEmpty(listing.LastFileName) && listing.LastFileName != cursor
                     ? listing.LastFileName
                     : null;
-            }
-            while (cursor is not null);
+            } while (cursor is not null);
         }
     }
 
-    public Task<Uri> SignAsync(string key, ObjectLinkAccess access, DateTimeOffset expiresAt,
-        string? mediaType = null, CancellationToken cancellationToken = default, string? versionId = null) =>
+    public Task<Uri> SignAsync(string key,
+        ObjectLinkAccess access,
+        DateTimeOffset expiresAt,
+        string? mediaType = null,
+        CancellationToken cancellationToken = default,
+        string? versionId = null) =>
         Task.FromException<Uri>(new FileOperationException(FileError.PrivateLinksUnsupported));
 
     public Task DeleteVersionAsync(string key, string versionId, CancellationToken cancellationToken = default) =>
@@ -195,6 +202,7 @@ public sealed class SeaweedFsService : IObjectStorage, IDisposable
     }
 
     private sealed record FilerListing(FilerEntry[]? Entries, bool ShouldDisplayLoadMore, string? LastFileName);
+
     private sealed record FilerEntry(string FullPath, uint Mode, long FileSize);
 
     private sealed class BorrowedStreamContent(Stream stream) : HttpContent
@@ -203,7 +211,9 @@ public sealed class SeaweedFsService : IObjectStorage, IDisposable
             await stream.CopyToAsync(target);
 
         protected override async Task SerializeToStreamAsync(
-            Stream target, TransportContext? context, CancellationToken cancellationToken) =>
+            Stream target,
+            TransportContext? context,
+            CancellationToken cancellationToken) =>
             await stream.CopyToAsync(target, cancellationToken);
 
         protected override bool TryComputeLength(out long length)

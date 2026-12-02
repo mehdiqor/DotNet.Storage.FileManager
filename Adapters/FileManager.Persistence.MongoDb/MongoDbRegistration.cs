@@ -1,12 +1,10 @@
 using System.Text.RegularExpressions;
-using FileManager.Events;
+using FileManager.Application.Interfaces.Events;
+using FileManager.Infrastructure.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Driver;
 
 namespace FileManager.Persistence.MongoDb;
-
-/// <summary>Collection naming and optional transactional event capture.</summary>
-public sealed record MongoDbMetadataOptions(string CollectionPrefix = "fm", bool CaptureEvents = false);
 
 public static partial class MongoDbRegistration
 {
@@ -41,16 +39,4 @@ public static partial class MongoDbRegistration
 
     [GeneratedRegex(@"\A[A-Za-z][A-Za-z0-9_-]{0,62}\z", RegexOptions.CultureInvariant)]
     private static partial Regex Identifier();
-}
-
-public interface IMongoMetadataStore : IMetadataStore
-{
-    /// <summary>Binds to an active session from the registered client. The host owns transaction retry and disposal.</summary>
-    Task<IMetadataStore> EnlistAsync(IClientSessionHandle session, CancellationToken cancellationToken = default);
-}
-
-public interface IMongoMetadataMigrator
-{
-    /// <summary>Creates or reconciles catalog indexes. Run before serving metadata requests.</summary>
-    Task MigrateAsync(CancellationToken cancellationToken = default);
 }

@@ -1,19 +1,8 @@
 using System.Text.Json;
 using MongoDB.Bson;
-using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Driver;
 
 namespace FileManager.Persistence.MongoDb;
-
-internal sealed record FileDocument(
-    [property: BsonId] string Id, string UploadKey, long Revision, string Payload, string? OwnerKey = null);
-
-internal sealed record ChildDocument(
-    [property: BsonId] string Id, string FileId, long Sequence, string Payload,
-    string? Location = null, long? Due = null, bool Retired = false);
-
-internal sealed record OperationDocument(
-    [property: BsonId] string Id, string Fingerprint, string FileId, long Revision);
 
 internal sealed class MongoCatalog(IMongoClient client, string databaseName, MongoDbMetadataOptions options)
 {
@@ -34,6 +23,7 @@ internal sealed class MongoCatalog(IMongoClient client, string databaseName, Mon
     internal IMongoCollection<EventPosition> EventPositions => Collection<EventPosition>("event_positions")
         .WithReadPreference(ReadPreference.Primary).WithReadConcern(ReadConcern.Majority).WithWriteConcern(WriteConcern.WMajority);
     internal IMongoCollection<OperationDocument> Operations => Collection<OperationDocument>("operations");
+    internal IMongoCollection<BsonDocument> ReferenceSlots => Collection<BsonDocument>("reference_slots");
     internal IMongoCollection<BsonDocument> Schema => Collection<BsonDocument>("schema");
 
     internal async Task EnsureTransactionSupportAsync(CancellationToken ct)

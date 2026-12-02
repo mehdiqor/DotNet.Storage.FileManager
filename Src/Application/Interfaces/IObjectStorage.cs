@@ -1,4 +1,4 @@
-using FileManager.Application.DTOs;
+using FileManager.Application.Contracts;
 
 namespace FileManager.Application.Interfaces;
 
@@ -28,6 +28,11 @@ public interface IObjectStorage
     /// <summary>Issues a private link with a provider-enforced lifetime, if supported.</summary>
     Task<Uri> SignAsync(string key, ObjectLinkAccess access, DateTimeOffset expiresAt, string? mediaType = null,
         CancellationToken cancellationToken = default, string? versionId = null);
+
+    /// <summary>Issues a private download link, with download headers when the provider supports them.</summary>
+    async Task<Uri> SignDownloadAsync(string key, DateTimeOffset expiresAt, string mediaType, string fileName,
+        CancellationToken cancellationToken = default, string? versionId = null) =>
+        await SignAsync(key, ObjectLinkAccess.Read, expiresAt, cancellationToken: cancellationToken, versionId: versionId);
 
     /// <summary>Removes the exact verified object version when the provider versioned it.</summary>
     Task DeleteVersionAsync(string key, string versionId, CancellationToken cancellationToken = default);

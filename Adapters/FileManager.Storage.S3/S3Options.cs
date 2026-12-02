@@ -1,4 +1,4 @@
-namespace FileManager.Common.Options;
+namespace FileManager.Storage.S3;
 
 public sealed class S3Options
 {

@@ -1,6 +1,9 @@
 using System.Diagnostics;
-using FileManager.Operations;
-using FileManager.Persistence;
+using FileManager.Application.Contracts.Operations;
+using FileManager.Application.Interfaces;
+using FileManager.Application.Interfaces.Operations;
+using FileManager.Application.Services.Operations;
+using FileManager.Infrastructure.Repositories;
 using FileManager.Processing.Media;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -112,6 +115,25 @@ public sealed class OperationsTests
         Assert.Equal(OptimizationOutcome.Skipped, await optimize.RunAsync(FileSdkFixture.Alice, first));
     }
 
+    [Fact]
+    public async Task HostedWorkerPicksUpCommittedUploads()
+    {
+        var processor = new ControlledOptimizer { OutputLength = 12 };
+        await using var fixture = await FileSdkFixture.CreateAsync(files =>
+        {
+            files.Services.AddSingleton(processor);
+            files.UseMediaOptimizer<ControlledOptimizer>(new(new HashSet<string> { "asset" },
+                PollInterval: TimeSpan.FromMilliseconds(20)));
+        });
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var sdk = scope.ServiceProvider.GetRequiredService<IFileManager>();
+        var id = await FileSdkFixture.UploadAsync(sdk, "worker-media", new byte[100]);
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while ((await sdk.Files.GetAsync(FileSdkFixture.Alice, id, timeout.Token)).Length != 12)
+            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
+    }
+
     [NativeFact]
     public async Task ImageMagickRecompressesLosslessFixture()
     {
@@ -127,11 +149,42 @@ public sealed class OperationsTests
             Assert.Equal(0, tool.ExitCode);
             await using var file = File.OpenRead(path);
             var stopwatch = Stopwatch.StartNew();
-            var optimizer = new NativeMediaOptimizer(new());
+            var optimizer = new PngOptimizer(new());
             await using var output = await optimizer.OptimizeAsync(new(file, "image/png", file.Length), CancellationToken.None);
             Assert.NotNull(output);
             Assert.True(output.Length < file.Length / 2);
             Console.WriteLine($"png-gradient-512: {file.Length} -> {output.Length} bytes in {stopwatch.Elapsed.TotalMilliseconds:F0} ms");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [NativeFact]
+    public async Task JpegConversionProducesVerifiedSmallerWebP()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"fileporter-native-{Guid.NewGuid():N}.jpg");
+        try
+        {
+            var settings = new ProcessStartInfo("magick") { UseShellExecute = false };
+            foreach (var argument in new[]
+            {
+                "-size", "512x512", "gradient:#001020-#80ff90", "-strip", "-quality", "100", path
+            })
+                settings.ArgumentList.Add(argument);
+
+            using var tool = Process.Start(settings) ?? throw new InvalidOperationException("ImageMagick did not start.");
+            await tool.WaitForExitAsync();
+            Assert.Equal(0, tool.ExitCode);
+            await using var file = File.OpenRead(path);
+            var optimizer = new JpegOptimizer(new());
+            Assert.Null(await optimizer.ProcessAsync(new(file, "image/jpeg", file.Length), CancellationToken.None));
+            var converted = Assert.IsType<MediaOptimizationResult>(await optimizer.ProcessAsync(
+                new(file, "image/jpeg", file.Length, "image/webp"), CancellationToken.None));
+            await using var output = converted.Content;
+            Assert.Equal("image/webp", converted.MediaType);
+            Assert.True(output.Length < file.Length / 2);
         }
         finally
         {
@@ -162,7 +215,7 @@ public sealed class OperationsTests
 
             await using var file = File.OpenRead(path);
             var stopwatch = Stopwatch.StartNew();
-            var optimizer = new NativeMediaOptimizer(new());
+            var optimizer = new Mp4Optimizer(new());
             await using var output = await optimizer.OptimizeAsync(new(file, "video/mp4", file.Length), CancellationToken.None);
             Assert.NotNull(output);
             Assert.True(output.Length < file.Length / 2);
@@ -172,6 +225,65 @@ public sealed class OperationsTests
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public async Task OutputFormatChangesOnlyForTheConfiguredPurposeAndCandidateOrphansAreReconciled()
+    {
+        var storage = new FixtureStorage();
+        await using var fixture = await FileSdkFixture.CreateAsync(files =>
+        {
+            files.ConfigureUploads(options =>
+            {
+                options.Purposes.Add("gallery", new(4096, new HashSet<string> { "image/jpeg" }));
+                options.Purposes.Add("archive", new(4096, new HashSet<string> { "image/jpeg" }));
+            });
+            files.ConfigureMediaOptimization(new(new HashSet<string> { "gallery", "archive" }, Conversions:
+                [new("gallery", "image/jpeg", "image/webp")])).AddMediaOptimizer<ConversionFixture>("image/jpeg");
+        }, persistedStorage: storage);
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var sdk = scope.ServiceProvider.GetRequiredService<IFileManager>();
+        var optimizer = scope.ServiceProvider.GetRequiredService<IRepresentationOptimizer>();
+        var inventory = scope.ServiceProvider.GetRequiredService<IStorageInventory>();
+        var jpeg = new byte[100];
+        jpeg[0] = 255;
+        jpeg[1] = 216;
+        jpeg[2] = 255;
+        var archive = await UploadAsync("archive");
+        var gallery = await UploadAsync("gallery");
+        Assert.Equal(OptimizationOutcome.Skipped, await optimizer.RunAsync(FileSdkFixture.Alice, archive));
+
+        storage.InterruptNextWrite = true;
+        Assert.Equal(OptimizationOutcome.Failed, await optimizer.RunAsync(FileSdkFixture.Alice, gallery));
+        Assert.Equal("image/jpeg", (await sdk.Files.GetAsync(FileSdkFixture.Alice, gallery)).MediaType);
+        fixture.Clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(OptimizationOutcome.Optimized, await optimizer.RunAsync(FileSdkFixture.Alice, gallery));
+        var reconciled = await inventory.ReconcileAsync(FileSdkFixture.Alice, gallery, storage.Identity, dryRun: false);
+        Assert.Single(reconciled.Objects, value => value.Removed && value.Key.Contains("/optimized/", StringComparison.Ordinal));
+
+        await using var converted = await sdk.Files.OpenAsync(FileSdkFixture.Alice, gallery);
+        Assert.Equal("image/webp", converted.MediaType);
+        Assert.Equal("sample.webp", converted.Name);
+        await using var preserved = await sdk.Files.OpenAsync(FileSdkFixture.Alice, archive);
+        Assert.Equal("image/jpeg", preserved.MediaType);
+        Assert.Equal("sample.jpg", preserved.Name);
+
+        async Task<Guid> UploadAsync(string purpose)
+        {
+            using var input = new MemoryStream(jpeg);
+            var result = await sdk.Uploads.UploadAsync(FileSdkFixture.Alice,
+                new(purpose, purpose, "sample.jpg", input, new("image/jpeg")));
+            return result.FileId;
+        }
+    }
+
+    private sealed class ConversionFixture : IMediaOptimizer
+    {
+        public Task<Stream?> OptimizeAsync(MediaOptimizationInput input, CancellationToken cancellationToken) =>
+            Task.FromResult<Stream?>(null);
+
+        public Task<MediaOptimizationResult?> ProcessAsync(MediaOptimizationInput input, CancellationToken cancellationToken) =>
+            Task.FromResult<MediaOptimizationResult?>(new(new MemoryStream("RIFF0000WEBP"u8.ToArray()), "image/webp"));
     }
 
     private sealed class ControlledOptimizer : IMediaOptimizer

@@ -1,10 +1,9 @@
-using FileManager.Events;
-using MongoDB.Bson.Serialization.Attributes;
+using FileManager.Application.Contracts.Events;
+using FileManager.Application.Interfaces.Events;
+using FileManager.Infrastructure.Repositories;
 using MongoDB.Driver;
 
 namespace FileManager.Persistence.MongoDb;
-
-internal sealed record EventPosition([property: BsonId] string Id, long Revision, string Payload);
 
 internal sealed class MongoEventStore(MongoCatalog catalog) : IFileEventStore
 {

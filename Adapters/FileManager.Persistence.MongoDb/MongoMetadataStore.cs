@@ -1,6 +1,8 @@
-using FileManager.Events;
+using MongoDB.Bson;
 using System.Security.Cryptography;
 using System.Text;
+using FileManager.Application.Services.Events;
+using FileManager.Infrastructure.Repositories;
 using MongoDB.Driver;
 using static FileManager.Persistence.MongoDb.MongoCatalog;
 
@@ -23,12 +25,57 @@ internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHan
         return new MongoMetadataStore(catalog, session);
     }
 
+    public async Task FenceReferenceAsync(string ownerScope, HostReference reference, CancellationToken cancellationToken)
+    {
+        if (transaction is null || !transaction.IsInTransaction)
+            throw new InvalidOperationException("Enlist the metadata store in the host transaction first.");
+
+        var key = MetadataTransitions.ReferenceKey(ownerScope, reference);
+        await catalog.ReferenceSlots.UpdateOneAsync(transaction,
+            Builders<BsonDocument>.Filter.Eq("_id", key),
+            Builders<BsonDocument>.Update.Inc("revision", 1),
+            new UpdateOptions { IsUpsert = true }, cancellationToken);
+    }
+
     public async Task<FileSnapshot?> FindAsync(Guid fileId, CancellationToken cancellationToken = default) =>
         await InTransactionAsync(async (session, ct) =>
         {
             var row = await catalog.Files.Find(session, file => file.Id == Key(fileId)).FirstOrDefaultAsync(ct);
             return row is null ? null : await HydrateAsync(session, row, ct);
         }, cancellationToken);
+
+    public async Task<IReadOnlyList<FileSnapshot>> FindManyAsync(IReadOnlyCollection<Guid> fileIds,
+        CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(fileIds.Count, 1000);
+        if (fileIds.Count == 0)
+            return [];
+
+        return await InTransactionAsync<IReadOnlyList<FileSnapshot>>(async (session, ct) =>
+        {
+            var rows = await catalog.Files.Find(session,
+                Builders<FileDocument>.Filter.In(row => row.Id, fileIds.Select(Key))).ToListAsync(ct);
+            var ids = rows.Select(row => row.Id).ToArray();
+            if (ids.Length == 0)
+                return [];
+
+            var filter = Builders<ChildDocument>.Filter.In(row => row.FileId, ids) &
+                Builders<ChildDocument>.Filter.Ne(row => row.Retired, true);
+            var versions = (await catalog.Versions.Find(session, filter).SortBy(row => row.Sequence).ThenBy(row => row.Id).ToListAsync(ct))
+                .ToLookup(row => row.FileId);
+            var references = (await catalog.References.Find(session, filter).SortBy(row => row.Sequence).ThenBy(row => row.Id).ToListAsync(ct))
+                .ToLookup(row => row.FileId);
+            var work = (await catalog.Work.Find(session, filter).SortBy(row => row.Sequence).ThenBy(row => row.Id).ToListAsync(ct))
+                .ToLookup(row => row.FileId);
+
+            return rows.Select(row => Read<FileSnapshot>(row.Payload) with
+            {
+                Versions = [.. versions[row.Id].Select(value => Read<BlobVersion>(value.Payload))],
+                References = [.. references[row.Id].Select(value => Read<HostReference>(value.Payload))],
+                Work = [.. work[row.Id].Select(value => Read<MetadataWork>(value.Payload))]
+            }).ToArray();
+        }, cancellationToken);
+    }
 
     public async Task<FileSnapshot?> FindUploadAsync(
         string ownerScope, string idempotencyKey, CancellationToken cancellationToken = default)
@@ -52,6 +99,11 @@ internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHan
         return await ListCoreAsync(Builders<FileDocument>.Filter.Eq(file => file.OwnerKey, owner), after, limit,
             cancellationToken);
     }
+
+    public async Task<IReadOnlyList<FileSnapshot>> ListMatchingAsync(string ownerScope, MetadataLookup filter,
+        Guid? after, int limit, CancellationToken cancellationToken) =>
+        await ListCoreAsync(Builders<FileDocument>.Filter.AnyEq(row => row.LookupKeys,
+            MetadataLookupKeys.For(ownerScope, filter)), after, limit, cancellationToken);
 
     public async Task<MetadataResult> ApplyAsync(MetadataCommand command, CancellationToken cancellationToken = default)
     {
@@ -124,7 +176,8 @@ internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHan
 
         var snapshot = next with { Versions = [], References = [], Work = [] };
         var updated = new FileDocument(id, MetadataTransitions.UploadLookupKey(next.Upload), next.Revision,
-            Write(snapshot), MetadataTransitions.ScopeKey(next.Upload.OwnerScope));
+            Write(snapshot), MetadataTransitions.ScopeKey(next.Upload.OwnerScope),
+            MetadataLookupKeys.For(next).Distinct(StringComparer.Ordinal).ToArray());
 
         if (row is null)
         {

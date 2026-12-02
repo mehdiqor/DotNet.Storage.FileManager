@@ -1,10 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
-using FileManager.AspNetCore;
+using FileManager.Application.Contracts.Files;
+using FileManager.Application.Contracts.Uploads;
+using FileManager.Application.Interfaces;
+using FileManager.AspNetCore.Application.Contracts;
 using FileManager.Domain.Exceptions;
-using FileManager.Files;
-using FileManager.Persistence;
+using FileManager.Infrastructure.Repositories;
 using FileManager.Persistence.Relational;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -62,6 +64,73 @@ public sealed class FileAccessTests
         Assert.Equal(fileId, (await allowed.GetFromJsonAsync<FileRes>($"/files/resolve?sha256={digest}"))?.Id);
         using var lookup = await other.PostAsJsonAsync("/files/lookup", new FileIdsRequest([fileId, Guid.NewGuid()]));
         Assert.Empty(await lookup.Content.ReadFromJsonAsync<FileRes[]>() ?? []);
+    }
+
+    [Fact]
+    public async Task StreamRoutesPublishAndSelectivelyReplaceWithReplay()
+    {
+        await using var fixture = await FileSdkFixture.CreateAsync();
+        using var http = fixture.Client(FileSdkFixture.Alice);
+        using var upload = new HttpRequestMessage(HttpMethod.Post, "/files/stream?purpose=asset&name=main.bin")
+        {
+            Content = new ByteArrayContent([1, 2, 3])
+        };
+        upload.Headers.Add("Idempotency-Key", "http-stream");
+        using var uploaded = await http.SendAsync(upload);
+        Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
+        var original = Assert.IsType<UploadCompletionRes>(await uploaded.Content.ReadFromJsonAsync<UploadCompletionRes>());
+
+        var session = Guid.NewGuid();
+        var replacement = $"/files/{original.FileId}/stream/{session}?representation=Thumbnail&name=cover.bin&title=Cover";
+        using var first = await http.PutAsync(replacement, new ByteArrayContent([4, 5]));
+        using var replay = await http.PutAsync(replacement, new ByteArrayContent([4, 5]));
+        using var changed = await http.PutAsync(replacement, new ByteArrayContent([4, 6]));
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, changed.StatusCode);
+        Assert.Equal(await first.Content.ReadFromJsonAsync<UploadCompletionRes>(),
+            await replay.Content.ReadFromJsonAsync<UploadCompletionRes>());
+
+        var metadata = Assert.IsType<FileRes>(await http.GetFromJsonAsync<FileRes>($"/files/{original.FileId}"));
+        Assert.Equal("Cover", metadata.Thumbnail?.Title);
+        Assert.Equal("cover.bin", metadata.Thumbnail?.Name);
+        var thumbnail = Assert.IsType<string>(metadata.Thumbnail?.Url);
+        Assert.Equal(new byte[] { 4, 5 }, await http.GetByteArrayAsync(thumbnail));
+        Assert.Equal(new byte[] { 1, 2, 3 }, await http.GetByteArrayAsync($"/files/{original.FileId}/content"));
+    }
+
+    [Fact]
+    public async Task CompetingReplacementsOfAnEmptySlotCommitOneCompleteSet()
+    {
+        await using var fixture = await FileSdkFixture.CreateAsync();
+        await using var seed = fixture.Services.CreateAsyncScope();
+        var sdk = seed.ServiceProvider.GetRequiredService<IFileManager>();
+        var ids = await Task.WhenAll(
+            FileSdkFixture.UploadAsync(sdk, "competition-first", [11]),
+            UploadInSeparateScopeAsync());
+
+        var reference = new HostReference("invoice", "competing", "proof");
+        await Task.WhenAll(ids.Select(id => Task.Run(async () =>
+        {
+            await using var worker = fixture.Services.CreateAsyncScope();
+            var connection = worker.ServiceProvider.GetRequiredService<SqliteConnection>();
+            await connection.OpenAsync();
+            await using var transaction = await connection.BeginTransactionAsync();
+            var enlisted = worker.ServiceProvider.GetRequiredService<IRelationalMetadataStore>().Enlist(transaction);
+            await worker.ServiceProvider.GetRequiredService<IFileManager>().References
+                .ReplaceAsync(enlisted, FileSdkFixture.Alice, reference, [id]);
+            await transaction.CommitAsync();
+        })));
+
+        var result = await sdk.Files.ListAsync(FileSdkFixture.Alice, new(LinkedTo: reference));
+        Assert.Contains(Assert.Single(result.Files).Id, ids);
+
+        async Task<Guid> UploadInSeparateScopeAsync()
+        {
+            await using var second = fixture.Services.CreateAsyncScope();
+            return await FileSdkFixture.UploadAsync(second.ServiceProvider.GetRequiredService<IFileManager>(),
+                "competition-second", [22]);
+        }
     }
 
     [Fact]
@@ -196,7 +265,7 @@ public sealed class FileAccessTests
         var file = Assert.Single((await restarted.Files.ListAsync(FileSdkFixture.Alice, new())).Files);
         Assert.Equal(FileLifecycle.Available, file.Status);
 
-        var edit = new FileManager.Uploads.FileMetadataEdit(Guid.NewGuid(), file.Revision, fixture.Clock.GetUtcNow(),
+        var edit = new FileMetadataEdit(Guid.NewGuid(), file.Revision, fixture.Clock.GetUtcNow(),
             "renamed.bin", "first title");
         await restarted.Uploads.EditAsync(FileSdkFixture.Alice, file.Id, edit);
         var updated = await restarted.Files.GetAsync(FileSdkFixture.Alice, file.Id);

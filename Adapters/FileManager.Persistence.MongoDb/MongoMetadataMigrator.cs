@@ -1,3 +1,4 @@
+using FileManager.Infrastructure.Repositories;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
@@ -10,7 +11,7 @@ internal sealed class MongoMetadataMigrator(MongoCatalog catalog) : IMongoMetada
         await catalog.EnsureTransactionSupportAsync(cancellationToken);
         var version = await catalog.Schema.Find(new BsonDocument("_id", "catalog"))
             .FirstOrDefaultAsync(cancellationToken);
-        if (version is not null && version["Version"].AsInt32 > 2)
+        if (version is not null && version["Version"].AsInt32 > 3)
             throw new InvalidOperationException("The MongoDB FileManager schema is newer than this SDK.");
 
         var files = Builders<FileDocument>.IndexKeys;
@@ -42,9 +43,39 @@ internal sealed class MongoMetadataMigrator(MongoCatalog catalog) : IMongoMetada
             "owner_files", false, cancellationToken);
         await BackfillOwnersAsync(cancellationToken);
 
+        await catalog.ReferenceSlots.Indexes.CreateOneAsync(
+            new CreateIndexModel<BsonDocument>(Builders<BsonDocument>.IndexKeys.Ascending("revision"),
+                new CreateIndexOptions { Name = "revision" }), cancellationToken: cancellationToken);
+        await IndexAsync(catalog.Files, files.Ascending(file => file.LookupKeys).Ascending(file => file.Id),
+            "lookup_files", false, cancellationToken);
+        await BackfillLookupsAsync(cancellationToken);
+
         var filter = new BsonDocument("_id", "catalog");
-        var update = new BsonDocument("$max", new BsonDocument("Version", 2));
+        var update = new BsonDocument("$max", new BsonDocument("Version", 3));
         await catalog.Schema.UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true }, cancellationToken);
+    }
+
+    private async Task BackfillLookupsAsync(CancellationToken ct)
+    {
+        var filters = Builders<FileDocument>.Filter;
+        var missing = filters.Eq(row => row.LookupKeys, null);
+        var store = new MongoMetadataStore(catalog);
+        while (true)
+        {
+            var page = await catalog.Files.Find(missing).Limit(100).ToListAsync(ct);
+            if (page.Count == 0)
+                return;
+
+            var snapshots = await store.FindManyAsync(page.Select(row => Guid.ParseExact(row.Id, "N")).ToArray(), ct);
+            foreach (var file in snapshots)
+            {
+                var filter = missing & filters.Eq(row => row.Id, MongoCatalog.Key(file.Id)) &
+                    filters.Eq(row => row.Revision, file.Revision);
+                var keys = MetadataLookupKeys.For(file).Distinct(StringComparer.Ordinal).ToArray();
+                await catalog.Files.UpdateOneAsync(filter,
+                    Builders<FileDocument>.Update.Set(row => row.LookupKeys, keys), cancellationToken: ct);
+            }
+        }
     }
 
     private async Task BackfillOwnersAsync(CancellationToken ct)

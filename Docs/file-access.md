@@ -21,8 +21,12 @@ Deletion hides the logical file and durably schedules cleanup. A live host refer
 
 ## ASP.NET Core integration
 
-Install `DotNet.Storage.FileManager.AspNetCore` in the host, register `AddControllers().AddFileManagerHttp<ActorResolver>()`, and map the controllers after configuring authentication and authorization. Implement `IFileHttpActor` using authenticated principal information. The controller applies the same SDK policy and error codes. Its routes are under `/files`. Batch lookup and deletion use JSON objects containing `fileIds`. Direct completion accepts a JSON object with optional `expectedVersion`.
+Install `FilePorter.AspNetCore` in the host, register `AddControllers().AddFileManagerHttp<ActorResolver>()`, and map the controllers after configuring authentication and authorization. Implement `IFileHttpActor` using authenticated principal information. The controller applies the same SDK policy and error codes. Its routes are under `/files`. Batch lookup and deletion use JSON objects containing `fileIds`. Direct completion accepts a JSON object with optional `expectedVersion`.
 
 Downloads support one closed, open-ended, or suffix byte range. A valid multi-range request or any request with `If-Range` receives the full body. An unsatisfiable or malformed single range produces HTTP 416 and `Content-Range: bytes */length`. The response advertises `Accept-Ranges: bytes`, uses private no-store caching, and supplies an attachment filename encoded for HTTP. The controller disposes provider responses and propagates request cancellation to storage while streaming.
 
 Tests cover native transaction commit and rollback, concurrent attachment versus cleanup, last-reference collection, replay after interrupted storage writes, ownership transfer, authorized range reads after selective replacement, and matching SDK and HTTP results.
+
+File metadata can contain a host-provided content URL. The HTTP adapter uses ASP.NET Core routing and the current request path base. A console host can supply `IFileLinkResolver` when it has its own URL scheme. Download links issued by `GetLinkAsync` use the active representation and the provider's signing capability.
+
+Use the `ReplaceAsync` overload with `scheduleDetachedDeletion: true` to schedule cleanup of detached files without other host references. The caller must have delete permission for each affected file.

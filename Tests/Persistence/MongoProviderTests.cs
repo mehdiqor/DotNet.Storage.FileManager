@@ -1,5 +1,6 @@
-using FileManager.Events;
-using FileManager.Persistence;
+using FileManager.Application.Interfaces.Events;
+using FileManager.Application.Services.Events;
+using FileManager.Infrastructure.Repositories;
 using FileManager.Persistence.MongoDb;
 using FileManager.Storage.S3;
 using Microsoft.Extensions.Configuration;

@@ -1,5 +1,7 @@
-using FileManager.Events;
-using FileManager.Persistence;
+using FileManager.Application.Interfaces;
+using FileManager.Application.Interfaces.Events;
+using FileManager.Application.Services.Events;
+using FileManager.Infrastructure.Repositories;
 using FileManager.Persistence.Relational;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;

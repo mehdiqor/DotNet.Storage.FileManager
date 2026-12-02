@@ -1,5 +1,4 @@
 using FileManager.Application.Interfaces;
-using FileManager.Persistence;
 using FileManager.Storage.S3;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

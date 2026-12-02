@@ -1,8 +1,9 @@
 using System.Security.Cryptography;
-using FileManager.Application.DTOs;
-using FileManager.Files;
-using FileManager.Import;
-using FileManager.Persistence;
+using FileManager.Application.Contracts;
+using FileManager.Application.Contracts.Import;
+using FileManager.Application.Interfaces;
+using FileManager.Application.Interfaces.Import;
+using FileManager.Infrastructure.Repositories;
 using FileManager.Persistence.Relational;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;

@@ -1,5 +1,5 @@
-using FileManager.Application.DTOs;
-using FileManager.Persistence;
+using FileManager.Application.Contracts;
+using FileManager.Infrastructure.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 

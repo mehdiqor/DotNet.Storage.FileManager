@@ -1,4 +1,4 @@
-using FileManager.Application.DTOs;
+using FileManager.Application.Contracts;
 
 namespace FileManager.Application.Interfaces;
 

@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Data.Common;
-using FileManager.Events;
+using FileManager.Application.Contracts.Events;
+using FileManager.Application.Interfaces.Events;
+using FileManager.Infrastructure.Repositories;
 using static FileManager.Persistence.Relational.RelationalCommands;
 
 namespace FileManager.Persistence.Relational;

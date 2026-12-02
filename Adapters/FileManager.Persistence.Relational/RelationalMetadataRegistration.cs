@@ -1,5 +1,6 @@
 using System.Data.Common;
-using FileManager.Events;
+using FileManager.Application.Interfaces.Events;
+using FileManager.Infrastructure.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FileManager.Persistence.Relational;

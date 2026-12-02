@@ -1,4 +1,4 @@
-using FileManager.Persistence;
+using FileManager.Infrastructure.Repositories;
 
 namespace FileManager.Tests.Persistence;
 

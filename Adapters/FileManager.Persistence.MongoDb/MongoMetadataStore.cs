@@ -101,7 +101,7 @@ internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHan
                                                    exception.WriteError.Category == ServerErrorCategory.DuplicateKey)
         {
             return await InTransactionAsync((session, ct) => ReplayAsync(session, command, fingerprint, ct),
-                cancellationToken) ?? new(MetadataOutcome.Conflict, command.FileId);
+                cancellationToken) ?? new MetadataResult(MetadataOutcome.Conflict, command.FileId);
         }
     }
 
@@ -170,18 +170,18 @@ internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHan
             var change = await catalog.Files.ReplaceOneAsync(session,
                 file => file.Id == id && file.Revision == row.Revision, updated, cancellationToken: ct);
             if (change.MatchedCount == 0)
-                return new(MetadataOutcome.Conflict, command.FileId);
+                return new MetadataResult(MetadataOutcome.Conflict, command.FileId);
         }
 
         await _children.StoreChangesAsync(session, current, next, ct);
         if (catalog.CaptureEvents && LifecycleEvents.From(command, next) is { } message)
         {
             await catalog.Events.InsertOneAsync(session,
-                new(Key(message.Id), id, next.Revision, Write(message), Due: message.OccurredAt.UtcTicks), cancellationToken: ct);
+                new ChildDocument(Key(message.Id), id, next.Revision, Write(message), Due: message.OccurredAt.UtcTicks), cancellationToken: ct);
         }
 
         await catalog.Operations.InsertOneAsync(session,
-            new(Key(command.OperationId), fingerprint, id, next.Revision), cancellationToken: ct);
+            new OperationDocument(Key(command.OperationId), fingerprint, id, next.Revision), cancellationToken: ct);
         return result;
     }
 
@@ -194,7 +194,7 @@ internal sealed class MongoMetadataStore(MongoCatalog catalog, IClientSessionHan
             return null;
 
         return existing.Fingerprint == fingerprint
-            ? new(MetadataOutcome.Replayed, Guid.ParseExact(existing.FileId, "N"), existing.Revision)
-            : new(MetadataOutcome.Conflict, command.FileId);
+            ? new MetadataResult(MetadataOutcome.Replayed, Guid.ParseExact(existing.FileId, "N"), existing.Revision)
+            : new MetadataResult(MetadataOutcome.Conflict, command.FileId);
     }
 }

@@ -14,7 +14,7 @@ internal static class WorkTransitions
         return file with
         {
             State = FileLifecycle.Deleting,
-            Work = remaining.Add(new(command.WorkId, MetadataWorkKind.Cleanup, notBefore))
+            Work = remaining.Add(new MetadataWork(command.WorkId, MetadataWorkKind.Cleanup, notBefore))
         };
     }
 
@@ -25,7 +25,7 @@ internal static class WorkTransitions
                                   (work.Kind == MetadataWorkKind.Cleanup && command.Kind == work.Kind)))
             return null;
 
-        return file with { Work = file.Work.Add(new(command.WorkId, command.Kind, command.NotBefore)) };
+        return file with { Work = file.Work.Add(new MetadataWork(command.WorkId, command.Kind, command.NotBefore)) };
     }
 
     internal static FileSnapshot? Lease(FileSnapshot file, ClaimWork command)

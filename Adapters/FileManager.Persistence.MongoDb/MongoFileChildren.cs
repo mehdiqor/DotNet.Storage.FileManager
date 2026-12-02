@@ -49,7 +49,7 @@ internal sealed class MongoFileChildren(MongoCatalog catalog)
         async Task InsertVersionAsync(BlobVersion blob)
         {
             await catalog.Versions.InsertOneAsync(session,
-                new($"{id}:{Key(blob.Id)}", id, next.Revision, Write(blob), blob.ContentAnchorId is null ? MetadataTransitions.BlobLocationKey(blob) : null),
+                new ChildDocument($"{id}:{Key(blob.Id)}", id, next.Revision, Write(blob), blob.ContentAnchorId is null ? MetadataTransitions.BlobLocationKey(blob) : null),
                 cancellationToken: ct);
         }
 
@@ -58,9 +58,9 @@ internal sealed class MongoFileChildren(MongoCatalog catalog)
                 Builders<ChildDocument>.Update.Set(row => row.Retired, true), cancellationToken: ct);
 
         await ReconcileAsync(catalog.References, session, current?.References ?? [], next.References,
-            reference => new($"{id}:{Hash(Write(reference))}", id, next.Revision, Write(reference)), ct);
+            reference => new ChildDocument($"{id}:{Hash(Write(reference))}", id, next.Revision, Write(reference)), ct);
         await ReconcileAsync(catalog.Work, session, current?.Work ?? [], next.Work,
-            work => new($"{id}:{Key(work.Id)}", id, next.Revision, Write(work), Due: work.NotBefore.UtcTicks), ct);
+            work => new ChildDocument($"{id}:{Key(work.Id)}", id, next.Revision, Write(work), Due: work.NotBefore.UtcTicks), ct);
     }
 
     private static async Task ReconcileAsync<T>(IMongoCollection<ChildDocument> collection, IClientSessionHandle session,

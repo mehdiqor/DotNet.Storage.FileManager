@@ -51,10 +51,10 @@ internal sealed class StorageMigration(
                 OperationMetrics.Migration.Add(1, new KeyValuePair<string, object?>("outcome", outcome.ToString()));
                 logger?.LogInformation("Storage migration evaluated file {FileId}, slot {Slot}, outcome {Outcome}",
                     file.Id, slot, outcome);
-                results.Add(new(file.Id, slot, blob.Id, outcome));
+                results.Add(new ObjectMigrationResult(file.Id, slot, blob.Id, outcome));
             }
         }
 
-        return new(page.Count == request.Limit ? page[^1].Id : null, results);
+        return new StorageMigrationPage(page.Count == request.Limit ? page[^1].Id : null, results);
     }
 }

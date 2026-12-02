@@ -33,7 +33,7 @@ internal static class RepresentationTransitions
 
         var updated = command.Blob with { PreviousBlobId = source.Id };
         if (command.RetireAfter is { } deadline)
-            work = work.Add(new(command.OperationId, MetadataWorkKind.RetireRepresentation, deadline, TargetBlob: source.Id));
+            work = work.Add(new MetadataWork(command.OperationId, MetadataWorkKind.RetireRepresentation, deadline, TargetBlob: source.Id));
 
         return file with
         {

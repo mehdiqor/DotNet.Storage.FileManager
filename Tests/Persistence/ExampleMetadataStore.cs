@@ -34,7 +34,7 @@ internal sealed class ExampleMetadataStore(ExampleMetadataDatabase database) : I
             {
                 return previous.Fingerprint == fingerprint
                     ? previous.Result with { Outcome = MetadataOutcome.Replayed }
-                    : new(MetadataOutcome.Conflict, command.FileId);
+                    : new MetadataResult(MetadataOutcome.Conflict, command.FileId);
             }
 
             var (result, next) = MetadataTransitions.Apply(database.Files.GetValueOrDefault(command.FileId), command);
@@ -43,13 +43,13 @@ internal sealed class ExampleMetadataStore(ExampleMetadataDatabase database) : I
 
             var blob = MetadataTransitions.NewBlob(command);
             if (blob is { ContentAnchorId: null } && !database.Locations.Add(MetadataTransitions.BlobLocationKey(blob)))
-                return new(MetadataOutcome.Conflict, command.FileId);
+                return new MetadataResult(MetadataOutcome.Conflict, command.FileId);
 
             if (command is ClaimUpload claim)
             {
                 var key = MetadataTransitions.UploadKey(claim.Session.OwnerScope, claim.Session.IdempotencyKey);
                 if (!database.Uploads.TryAdd(key, next.Id))
-                    return new(MetadataOutcome.Conflict, command.FileId);
+                    return new MetadataResult(MetadataOutcome.Conflict, command.FileId);
             }
 
             database.Files[next.Id] = next;

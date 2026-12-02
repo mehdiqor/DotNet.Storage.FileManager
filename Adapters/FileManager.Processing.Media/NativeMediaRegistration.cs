@@ -11,7 +11,7 @@ public static class NativeMediaRegistration
     public static FileManagerBuilder UseNativeMedia(this FileManagerBuilder builder,
         MediaOptimizationOptions optimization, NativeMediaOptions? tools = null)
     {
-        tools ??= new();
+        tools ??= new NativeMediaOptions();
         if (tools.MaximumDimension <= 0 || tools.MaximumPixels <= 0 || tools.MemoryBytes <= 0 || tools.DiskBytes <= 0 ||
             tools.MaximumProbeBytes <= 0 || tools.ProcessTimeout is { } time && time <= TimeSpan.Zero)
             throw new ArgumentException("Configure positive native media resource limits.", nameof(tools));

@@ -1,3 +1,11 @@
 namespace FileManager.Application.Contracts.Operations;
 
-public enum MigrationOutcome { Planned, Migrated, Conflict, VerificationFailed, SourceUnavailable, TooLarge }
+public enum MigrationOutcome
+{
+    Planned,
+    Migrated,
+    Conflict,
+    VerificationFailed,
+    SourceUnavailable,
+    TooLarge
+}

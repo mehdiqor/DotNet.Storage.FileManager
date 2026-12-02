@@ -1,3 +1,8 @@
 namespace FileManager.Application.Contracts.Files;
 
-public enum TransferOutcome { Transferred, RetainedByReference, Contended }
+public enum TransferOutcome
+{
+    Transferred,
+    RetainedByReference,
+    Contended
+}

@@ -7,8 +7,20 @@ internal static class UploadBatchExtensions
 {
     extension(UploadBatch batch)
     {
-        internal UploadSessionRes ToResponse(Guid fileId, IReadOnlyDictionary<Guid, Uri> links) =>
-            new(fileId, batch.Id, batch.ExpiresAt, batch.Targets.Select(target => new UploadTargetRes(
-                target.Id, target.Slot, target.MediaType, links.GetValueOrDefault(target.Id), target.PublishedBlobId.HasValue)).ToArray(), batch.Canceled);
+        internal UploadSessionRes ToResponse(Guid fileId, IReadOnlyDictionary<Guid, Uri> links)
+        {
+            return new UploadSessionRes(fileId,
+                batch.Id,
+                batch.ExpiresAt,
+                [
+                    .. batch.Targets.Select(target => new UploadTargetRes(
+                        target.Id,
+                        target.Slot,
+                        target.MediaType,
+                        links.GetValueOrDefault(target.Id),
+                        target.PublishedBlobId.HasValue))
+                ],
+                batch.Canceled);
+        }
     }
 }

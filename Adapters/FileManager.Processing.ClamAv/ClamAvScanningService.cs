@@ -35,7 +35,7 @@ internal sealed class ClamAvScanningService(IOptions<ClamAvOptions> options) : I
 
                 total += count;
                 if (_options.MaxFileSizeBytes > 0 && total > _options.MaxFileSizeBytes)
-                    return new(ScanVerdict.Unscanned, ScanReason.InputLimit);
+                    return new ScanResult(ScanVerdict.Unscanned, ScanReason.InputLimit);
 
                 BinaryPrimitives.WriteInt32BigEndian(length, count);
                 await network.WriteAsync(length, timeout.Token);
@@ -46,19 +46,19 @@ internal sealed class ClamAvScanningService(IOptions<ClamAvOptions> options) : I
             await network.WriteAsync(length, timeout.Token);
             var result = await ReadReplyAsync(network, timeout.Token);
             if (string.Equals(result, "stream: OK", StringComparison.Ordinal))
-                return new(ScanVerdict.Clean);
+                return new ScanResult(ScanVerdict.Clean);
             if (result is not null && result.StartsWith("stream: ", StringComparison.Ordinal) &&
                 result.EndsWith(" FOUND", StringComparison.Ordinal))
-                return new(ScanVerdict.Infected);
+                return new ScanResult(ScanVerdict.Infected);
             if (result?.Contains("size limit", StringComparison.OrdinalIgnoreCase) == true)
-                return new(ScanVerdict.Unscanned, ScanReason.InputLimit);
+                return new ScanResult(ScanVerdict.Unscanned, ScanReason.InputLimit);
 
-            return new(ScanVerdict.Unscanned, ScanReason.ScannerUnavailable);
+            return new ScanResult(ScanVerdict.Unscanned, ScanReason.ScannerUnavailable);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested &&
             exception is IOException or SocketException or OperationCanceledException)
         {
-            return new(ScanVerdict.Unscanned, ScanReason.ScannerUnavailable);
+            return new ScanResult(ScanVerdict.Unscanned, ScanReason.ScannerUnavailable);
         }
         finally
         {

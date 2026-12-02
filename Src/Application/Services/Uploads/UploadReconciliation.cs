@@ -29,7 +29,7 @@ internal sealed class UploadReconciliation(
                 completed += await ReconcileBatchAsync(file, batch, cancellationToken);
         }
 
-        return new(completed, files.Count == limit ? files[^1].Id : null);
+        return new UploadReconciliationResult(completed, files.Count == limit ? files[^1].Id : null);
     }
 
     private async Task<int> ReconcileBatchAsync(

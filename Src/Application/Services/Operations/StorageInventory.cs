@@ -70,10 +70,10 @@ internal sealed class StorageInventory(
             if (eligible && !dryRun)
                 await storage.DeleteAsync(key, cancellationToken);
 
-            results.Add(new(key, eligible, eligible && !dryRun));
+            results.Add(new InventoryEntry(key, eligible, eligible && !dryRun));
         }
 
-        return new(results, next.Count > limit ? results[^1].Key : null);
+        return new InventoryResult(results, next.Count > limit ? results[^1].Key : null);
     }
 
     private bool IsAbandonedCandidate(FileSnapshot file, string store, string key,

@@ -35,7 +35,7 @@ internal sealed class HistoricalFileImport(StorageLocations locations, VerifiedO
         var thumbnail = snapshot.Thumbnail is { } preview
             ? await VerifyRepresentationAsync(preview, snapshot.CreatedAt, maximumBytes, cancellationToken)
             : null;
-        return new(snapshot, main, thumbnail, $"historical:{IntentHash.Compute(snapshot)}");
+        return new PreparedHistoricalFile(snapshot, main, thumbnail, $"historical:{IntentHash.Compute(snapshot)}");
     }
 
     public async Task<MetadataOutcome> StageAsync(IMetadataStore transaction, FileActor actor, PreparedHistoricalFile prepared,
@@ -96,7 +96,7 @@ internal sealed class HistoricalFileImport(StorageLocations locations, VerifiedO
 
         var storage = locations.Find(item.Store) ?? throw new FileOperationException(FileError.Unavailable);
         var stored = await storage.StatAsync(item.Key, ct, item.VersionId) ?? throw new FileOperationException(FileError.Unavailable);
-        var verdict = item.Scan ?? new("historical/v1", ScanVerdict.Unscanned, ScanReason.PolicyUnavailable, created);
+        var verdict = item.Scan ?? new BlobScan("historical/v1", ScanVerdict.Unscanned, ScanReason.PolicyUnavailable, created);
         var blob = new BlobVersion(item.Id, item.Store, item.Key, item.Sha256.ToUpperInvariant(), item.Length, item.MediaType,
             created, ETag: stored.ETag, VersionId: item.VersionId ?? stored.VersionId, Scan: verdict);
         await using var verified = await transfer.ReadAsync(storage, blob, maximum, ct);

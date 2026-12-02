@@ -154,7 +154,7 @@ public sealed class MongoProviderTests
         configuration["SecretKey"] = "test";
         var dispatched = new List<MetadataEvent>();
         return new ServiceCollection().AddSingleton(dispatched)
-            .AddFileManager(files => files.UseMongoDb(client, database, new(CaptureEvents: true)).UseS3(configuration)
+            .AddFileManager(files => files.UseMongoDb(client, database, new MongoDbMetadataOptions(CaptureEvents: true)).UseS3(configuration)
                 .AddEventHandler("test", (_, message, _) =>
                 {
                     dispatched.Add(message);

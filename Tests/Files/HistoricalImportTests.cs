@@ -23,7 +23,7 @@ public sealed class HistoricalImportTests
         var metadata = services.GetRequiredService<IRelationalMetadataStore>();
         var storage = services.GetRequiredService<FixtureStorage>();
         var original = MakeFile(fixture, await PutAsync(storage, "historical/existing", [10, 20], false),
-            reference: new("invoice", "42", "attachment"));
+            reference: new HostReference("invoice", "42", "attachment"));
         var prepared = await importer.VerifyAsync(FileSdkFixture.Alice, original, 1024);
         var connection = services.GetRequiredService<SqliteConnection>();
         await connection.OpenAsync();
@@ -120,7 +120,7 @@ public sealed class HistoricalImportTests
     {
         using var content = new MemoryStream(bytes);
         await storage.PutAsync(key, content, bytes.Length, "application/octet-stream");
-        return new(Guid.NewGuid(), storage.Identity, key, Convert.ToHexString(SHA256.HashData(bytes)),
+        return new HistoricalRepresentation(Guid.NewGuid(), storage.Identity, key, Convert.ToHexString(SHA256.HashData(bytes)),
             bytes.Length, "application/octet-stream", Shared: shared);
     }
 }

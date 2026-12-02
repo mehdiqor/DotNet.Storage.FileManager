@@ -25,7 +25,7 @@ public static partial class MongoDbRegistration
         if (!Identifier().IsMatch(databaseName))
             throw new ArgumentException("Use an ASCII database name of up to 63 characters.", nameof(databaseName));
 
-        var settings = options ?? new();
+        var settings = options ?? new MongoDbMetadataOptions();
         if (!Identifier().IsMatch(settings.CollectionPrefix) || settings.CollectionPrefix.Length > 24)
             throw new ArgumentException("Use an ASCII collection prefix of up to 24 characters.", nameof(options));
 

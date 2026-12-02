@@ -58,7 +58,7 @@ internal abstract class NativeMediaOptimizer(NativeMediaOptions options, string 
             File.Move(candidate, result);
             try
             {
-                return new(new FileStream(result, FileMode.Open, FileAccess.Read, FileShare.Read,
+                return new MediaOptimizationResult(new FileStream(result, FileMode.Open, FileAccess.Read, FileShare.Read,
                     4096, FileOptions.Asynchronous | FileOptions.DeleteOnClose), outputType);
             }
             catch

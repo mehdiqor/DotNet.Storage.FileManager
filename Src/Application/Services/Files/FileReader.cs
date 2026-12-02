@@ -59,11 +59,11 @@ internal sealed class FileReader(
         await access.DemandAsync(actor, FilePermission.Read, actor.OwnerScope, null, null, cancellationToken);
         MetadataLookup? filter = null;
         if (query.LinkedTo is { } linked)
-            filter = new(Reference: linked);
+            filter = new MetadataLookup(Reference: linked);
         else if (query.Entity is { } entityFilter)
-            filter = new(Reference: new(entityFilter.Kind, entityFilter.RecordId, string.Empty));
+            filter = new MetadataLookup(Reference: new HostReference(entityFilter.Kind, entityFilter.RecordId, string.Empty));
         else if (query.Status is { } statusFilter)
-            filter = new(Status: statusFilter);
+            filter = new MetadataLookup(Status: statusFilter);
 
         var results = new List<FileRes>(query.Limit);
         await foreach (var file in FileCatalog.InScopeAsync(metadata, actor.OwnerScope, query.After, cancellationToken, filter))
@@ -76,17 +76,17 @@ internal sealed class FileReader(
 
             results.Add(await MapAsync(file, cancellationToken));
             if (results.Count == query.Limit)
-                return new(results, file.Id);
+                return new FilePage(results, file.Id);
         }
 
-        return new(results, null);
+        return new FilePage(results, null);
     }
 
     public async Task<FileRes?> FindByKeyAsync(FileActor actor, string key, CancellationToken cancellationToken = default) =>
-        await FindByBlobAsync(actor, new(StorageKey: key), blob => blob.Key == key && locations.Find(blob.Store) is not null, cancellationToken);
+        await FindByBlobAsync(actor, new MetadataLookup(StorageKey: key), blob => blob.Key == key && locations.Find(blob.Store) is not null, cancellationToken);
 
     public async Task<FileRes?> FindBySha256Async(FileActor actor, string digest, CancellationToken cancellationToken = default) =>
-        await FindByBlobAsync(actor, new(Digest: digest), blob => string.Equals(blob.Sha256, digest, StringComparison.OrdinalIgnoreCase),
+        await FindByBlobAsync(actor, new MetadataLookup(Digest: digest), blob => string.Equals(blob.Sha256, digest, StringComparison.OrdinalIgnoreCase),
             cancellationToken);
 
     public async Task<FileDownload> OpenAsync(FileActor actor, Guid fileId, RepresentationSlot slot = RepresentationSlot.Main,

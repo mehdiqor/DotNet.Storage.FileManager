@@ -35,7 +35,7 @@ internal sealed class OptimizationCandidate(
             return null;
 
         var purpose = new UploadPurpose(originalBlob.Length, new HashSet<string> { result.MediaType });
-        await using var verified = await spool.VerifyAsync(candidate, new(result.MediaType), purpose, cancellationToken);
+        await using var verified = await spool.VerifyAsync(candidate, new UploadContent(result.MediaType), purpose, cancellationToken);
         var savings = 1 - (double)verified.Length / originalBlob.Length;
         if (verified.Length >= originalBlob.Length || savings < options.MinimumSavings)
             return null;

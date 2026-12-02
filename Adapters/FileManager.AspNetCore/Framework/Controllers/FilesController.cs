@@ -44,7 +44,7 @@ public sealed class FilesController(IFileManager files, IFileHttpActor resolver)
             if ((entityKind is null) != (entityId is null))
                 throw new FileOperationException(FileError.InvalidRequest);
             var entity = entityKind is not null && entityId is not null ? new FileEntity(entityKind, entityId) : null;
-            return Ok(await files.Files.ListAsync(actor, new(after, limit, status, Entity: entity), cancellationToken));
+            return Ok(await files.Files.ListAsync(actor, new FileQuery(after, limit, status, Entity: entity), cancellationToken));
         }, cancellationToken);
     }
 
@@ -73,7 +73,7 @@ public sealed class FilesController(IFileManager files, IFileHttpActor resolver)
             var file = !string.IsNullOrWhiteSpace(key)
                 ? await files.Files.FindByKeyAsync(actor, key, cancellationToken)
                 : await files.Files.FindBySha256Async(actor, sha256 ?? string.Empty, cancellationToken);
-            return file is null ? Error(new(FileError.NotFound)) : Ok(file);
+            return file is null ? Error(new FileOperationException(FileError.NotFound)) : Ok(file);
         }, cancellationToken);
 
     [HttpGet("{fileId:guid}/content", Name = ContentRoute)]
@@ -126,8 +126,8 @@ public sealed class FilesController(IFileManager files, IFileHttpActor resolver)
         [FromHeader(Name = "Idempotency-Key")] string idempotencyKey, [FromQuery] string purpose,
         [FromQuery] string name, CancellationToken cancellationToken) =>
         await RespondAsync(async actor => Ok(await files.Uploads.UploadAsync(actor,
-            new(idempotencyKey, purpose, name, Request.Body,
-                new(Request.ContentType ?? "application/octet-stream", Request.ContentLength)), cancellationToken)),
+            new StreamUpload(idempotencyKey, purpose, name, Request.Body,
+                new UploadContent(Request.ContentType ?? "application/octet-stream", Request.ContentLength)), cancellationToken)),
             cancellationToken);
 
     [HttpPut("{fileId:guid}/stream/{sessionId:guid}")]
@@ -148,7 +148,7 @@ public sealed class FilesController(IFileManager files, IFileHttpActor resolver)
                 throw new FileOperationException(FileError.InvalidRequest);
 
             var content = new StreamUploadPart(Request.Body,
-                new(Request.ContentType ?? "application/octet-stream", Request.ContentLength, Name: name, Title: title));
+                new UploadContent(Request.ContentType ?? "application/octet-stream", Request.ContentLength, Name: name, Title: title));
             var request = representation == RepresentationSlot.Main
                 ? new StreamReplacement(sessionId, Main: content)
                 : new StreamReplacement(sessionId, Thumbnail: content);
@@ -236,9 +236,9 @@ public sealed class FilesController(IFileManager files, IFileHttpActor resolver)
             return result.Outcome switch
             {
                 DeletionOutcome.Scheduled => Accepted(value: result),
-                DeletionOutcome.Missing => Error(new(FileError.NotFound)),
-                DeletionOutcome.RetainedByReference => Error(new(FileError.AttachmentProtected)),
-                _ => Error(new(FileError.Conflict))
+                DeletionOutcome.Missing => Error(new FileOperationException(FileError.NotFound)),
+                DeletionOutcome.RetainedByReference => Error(new FileOperationException(FileError.AttachmentProtected)),
+                _ => Error(new FileOperationException(FileError.Conflict))
             };
         }, cancellationToken);
 

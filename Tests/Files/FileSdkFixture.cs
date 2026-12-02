@@ -43,10 +43,10 @@ internal sealed class FileSdkFixture(WebApplication host, string path, FixtureCl
         builder.Services.AddFileManager(files =>
         {
             files.Services.AddSingleton<IObjectStorage>(services => services.GetRequiredService<FixtureStorage>());
-            files.UseSqlite(services => services.GetRequiredService<SqliteConnection>(), new(CaptureEvents: captureEvents))
+            files.UseSqlite(services => services.GetRequiredService<SqliteConnection>(), new RelationalMetadataOptions(CaptureEvents: captureEvents))
                 .UseAuthorization<Policy>()
                 .ConfigureUploads(options => options.Purposes.Add("asset",
-                    new(4096, new HashSet<string> { "application/octet-stream" }, ReuseVerifiedContent: true)))
+                    new UploadPurpose(4096, new HashSet<string> { "application/octet-stream" }, ReuseVerifiedContent: true)))
                 .ConfigureLifecycle(options =>
                 {
                     options.CleanupGracePeriod = TimeSpan.FromMinutes(1);
@@ -90,7 +90,7 @@ internal sealed class FileSdkFixture(WebApplication host, string path, FixtureCl
     {
         using var source = new MemoryStream(bytes);
         var result = await sdk.Uploads.UploadAsync(Alice,
-            new StreamUpload(key, "asset", name, source, new("application/octet-stream")));
+            new StreamUpload(key, "asset", name, source, new UploadContent("application/octet-stream")));
         return result.FileId;
     }
 
@@ -130,7 +130,7 @@ internal sealed class FileSdkFixture(WebApplication host, string path, FixtureCl
 
             var claims = new[] { new Claim(ClaimTypes.NameIdentifier, subject), new Claim("owner", owner) };
             var identity = new ClaimsIdentity(claims, Scheme.Name);
-            return Task.FromResult(AuthenticateResult.Success(new(new ClaimsPrincipal(identity), Scheme.Name)));
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
         }
     }
 }
@@ -173,7 +173,7 @@ internal sealed class FixtureStorage(string identity = "fixture") : IObjectStora
             bytes[0] ^= 0xFF;
         }
 
-        _objects[key] = (bytes, new(bytes.Length, Convert.ToHexString(SHA256.HashData(bytes)), MediaType: mediaType));
+        _objects[key] = (bytes, new StoredObject(bytes.Length, Convert.ToHexString(SHA256.HashData(bytes)), MediaType: mediaType));
         if (InterruptNextWrite)
         {
             InterruptNextWrite = false;
@@ -232,7 +232,7 @@ internal sealed class FixtureStorage(string identity = "fixture") : IObjectStora
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (key.StartsWith(prefix, StringComparison.Ordinal))
-                yield return new(key, value.Bytes.Length);
+                yield return new ObjectEntry(key, value.Bytes.Length);
         }
     }
 

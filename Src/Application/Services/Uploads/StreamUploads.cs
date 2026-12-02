@@ -22,7 +22,7 @@ internal sealed class StreamUploads(IMetadataStore metadata,
         validation.ValidateName(request.Name, request.Title);
         var purpose = validation.GetPurpose(request.Purpose);
 
-        await using var main = await VerifyAsync(new(request.Content, request.Upload), purpose, cancellationToken);
+        await using var main = await VerifyAsync(new StreamUploadPart(request.Content, request.Upload), purpose, cancellationToken);
         await using var thumbnail = await VerifyAsync(request.Thumbnail, purpose, cancellationToken);
         var expected = Describe(request.Upload, main);
         var preview = Describe(request.Thumbnail?.Upload, thumbnail);

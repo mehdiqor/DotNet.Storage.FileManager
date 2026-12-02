@@ -20,7 +20,7 @@ internal sealed class FileMaintenance(IMetadataStore metadata, FileAccess access
         if (file is null || file.Upload.IsContentAnchor ||
             !await access.AllowsAsync(actor, FilePermission.Delete, file.Upload.OwnerScope, file.Id,
                 file.Upload.Purpose, cancellationToken))
-            return new(fileId, DeletionOutcome.Missing);
+            return new FileDeletionResult(fileId, DeletionOutcome.Missing);
 
         _logger.LogInformation("Requesting deletion of file {FileId}", file.Id);
         var scheduled = await RequestAsync(metadata, file, options.CleanupGracePeriod, clock, cancellationToken);
@@ -48,7 +48,7 @@ internal sealed class FileMaintenance(IMetadataStore metadata, FileAccess access
         await access.DemandAsync(actor, FilePermission.Delete, actor.OwnerScope, null, null, cancellationToken);
         var files = new List<FileSnapshot>();
         await foreach (var file in FileCatalog.InScopeAsync(transaction, actor.OwnerScope, null, cancellationToken,
-            new(Reference: new(entity.Kind, entity.RecordId, string.Empty))))
+            new MetadataLookup(Reference: new HostReference(entity.Kind, entity.RecordId, string.Empty))))
         {
             if (!file.References.Any(reference => Matches(reference, entity)))
                 continue;
@@ -99,7 +99,7 @@ internal sealed class FileMaintenance(IMetadataStore metadata, FileAccess access
                 results.Add(await RequestAsync(metadata, file, options.CleanupGracePeriod, clock, cancellationToken));
         }
 
-        return new(results, page.Count == limit ? page[^1].Id : null);
+        return new FileMaintenancePage(results, page.Count == limit ? page[^1].Id : null);
     }
 
     public async Task TransferAsync(FileActor actor, Guid fileId, string destinationScope,
@@ -135,7 +135,7 @@ internal sealed class FileMaintenance(IMetadataStore metadata, FileAccess access
             try
             {
                 await TransferAsync(actor, file.Id, destinationScope, cancellationToken);
-                results.Add(new(file.Id, TransferOutcome.Transferred));
+                results.Add(new FileTransferResult(file.Id, TransferOutcome.Transferred));
             }
             catch (FileOperationException exception) when (exception.Code is FileError.Forbidden or FileError.NotFound)
             {
@@ -143,13 +143,13 @@ internal sealed class FileMaintenance(IMetadataStore metadata, FileAccess access
             }
             catch (FileOperationException exception) when (exception.Code is FileError.AttachmentProtected or FileError.Conflict)
             {
-                results.Add(new(file.Id, exception.Code == FileError.AttachmentProtected
+                results.Add(new FileTransferResult(file.Id, exception.Code == FileError.AttachmentProtected
                     ? TransferOutcome.RetainedByReference
                     : TransferOutcome.Contended));
             }
         }
 
-        return new(results, page.Count == limit ? page[^1].Id : null);
+        return new FileTransferPage(results, page.Count == limit ? page[^1].Id : null);
     }
 
     public async Task<FileCleanupResult> CleanupAsync(FileActor actor, Guid? after = null, int limit = 100,
@@ -163,14 +163,14 @@ internal sealed class FileMaintenance(IMetadataStore metadata, FileAccess access
         TimeProvider clock, CancellationToken ct)
     {
         if (file.State is FileLifecycle.Deleted or FileLifecycle.Deleting)
-            return new(file.Id, DeletionOutcome.Scheduled);
+            return new FileDeletionResult(file.Id, DeletionOutcome.Scheduled);
         if (!file.References.IsEmpty)
-            return new(file.Id, DeletionOutcome.RetainedByReference);
+            return new FileDeletionResult(file.Id, DeletionOutcome.RetainedByReference);
 
         var now = clock.GetUtcNow();
         var result = await store.ApplyAsync(new RequestDeletion(file.Id, Guid.NewGuid(), file.Revision, now,
             Guid.NewGuid(), now.Add(grace)), ct);
-        return new(file.Id, result.Outcome == MetadataOutcome.Applied
+        return new FileDeletionResult(file.Id, result.Outcome == MetadataOutcome.Applied
             ? DeletionOutcome.Scheduled
             : DeletionOutcome.Contended);
     }

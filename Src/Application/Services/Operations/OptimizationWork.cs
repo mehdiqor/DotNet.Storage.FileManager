@@ -28,7 +28,7 @@ internal sealed class OptimizationWork(IMetadataStore metadata, FileLifecycleOpt
         var claim = new ClaimWork(file.Id, Guid.NewGuid(), file.Revision, now, workId, token,
             now.Add(timeout).AddSeconds(30));
         var result = await metadata.ApplyAsync(claim, cancellationToken);
-        return result.Outcome == MetadataOutcome.Applied ? new(workId, token, now) : null;
+        return result.Outcome == MetadataOutcome.Applied ? new OptimizationLease(workId, token, now) : null;
     }
 
     internal async Task<bool> PublishAsync(FileSnapshot file, RepresentationSlot slot, Guid originalId,

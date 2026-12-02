@@ -11,6 +11,6 @@ public interface IMediaOptimizer
     async Task<MediaOptimizationResult?> ProcessAsync(MediaOptimizationInput input, CancellationToken cancellationToken)
     {
         var content = await OptimizeAsync(input, cancellationToken);
-        return content is null ? null : new(content, input.MediaType);
+        return content is null ? null : new MediaOptimizationResult(content, input.MediaType);
     }
 }

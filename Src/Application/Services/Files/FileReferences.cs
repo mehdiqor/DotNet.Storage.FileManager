@@ -63,7 +63,7 @@ internal sealed class FileReferences(FileAccess access, TimeProvider clock, File
         }
 
         await foreach (var file in FileCatalog.InScopeAsync(transaction, actor.OwnerScope, null, cancellationToken,
-            new(Reference: reference)))
+            new MetadataLookup(Reference: reference)))
         {
             if (requested.Contains(file.Id) || !file.References.Contains(reference))
                 continue;

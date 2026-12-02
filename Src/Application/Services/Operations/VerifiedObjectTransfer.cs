@@ -16,7 +16,7 @@ internal sealed class VerifiedObjectTransfer(UploadSpool spool)
             throw new FileOperationException(FileError.Unavailable);
 
         await using var opened = await storage.OpenAsync(blob.Key, expected: stored, cancellationToken: ct);
-        return await spool.VerifyAsync(opened.Content, new("application/octet-stream", blob.Length, blob.Sha256),
+        return await spool.VerifyAsync(opened.Content, new UploadContent("application/octet-stream", blob.Length, blob.Sha256),
             new UploadPurpose(maximum, new HashSet<string> { "application/octet-stream" }), ct);
     }
 

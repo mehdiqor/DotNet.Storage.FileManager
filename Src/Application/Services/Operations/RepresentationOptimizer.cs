@@ -26,14 +26,14 @@ internal sealed class RepresentationOptimizer(
                 continue;
             try
             {
-                results.Add(new(file.Id, await RunAsync(actor, file.Id, cancellationToken)));
+                results.Add(new OptimizationItem(file.Id, await RunAsync(actor, file.Id, cancellationToken)));
             }
             catch (FileOperationException exception) when (exception.Code == FileError.NotFound)
             {
             }
         }
 
-        return new(results, page.Count == limit ? page[^1].Id : null);
+        return new OptimizationPage(results, page.Count == limit ? page[^1].Id : null);
     }
 
     public async Task<OptimizationOutcome> RunAsync(FileActor actor, Guid fileId, CancellationToken cancellationToken = default)

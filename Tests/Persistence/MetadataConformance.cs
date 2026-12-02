@@ -10,7 +10,7 @@ internal static class MetadataConformance
     internal static readonly DateTimeOffset Now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     internal static ClaimUpload NewUpload() => new(Guid.NewGuid(), Guid.NewGuid(), Now,
-        new(Guid.NewGuid().ToString("N"), "upload", "fixture", "example.bin", Now.AddHours(1)));
+        new UploadSession(Guid.NewGuid().ToString("N"), "upload", "fixture", "example.bin", Now.AddHours(1)));
 
     internal static BlobVersion NewBlob() => new(Guid.NewGuid(), "test", Guid.NewGuid().ToString("N"),
         new string('A', 64), 100, "application/octet-stream", Now);
@@ -174,7 +174,7 @@ internal static class MetadataConformance
         var store = scope.ServiceProvider.GetRequiredService<IMetadataStore>();
         var upload = NewUpload();
         Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(upload)).Outcome);
-        var blob = NewBlob() with { Scan = new("fixture/v1", ScanVerdict.Unscanned, ScanReason.ScannerUnavailable, Now) };
+        var blob = NewBlob() with { Scan = new BlobScan("fixture/v1", ScanVerdict.Unscanned, ScanReason.ScannerUnavailable, Now) };
         Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(new AttachVerifiedBlob(
             upload.FileId, Guid.NewGuid(), 1, Now, blob))).Outcome);
 

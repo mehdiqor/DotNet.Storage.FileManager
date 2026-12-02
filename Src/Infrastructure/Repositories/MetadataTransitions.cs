@@ -52,21 +52,21 @@ public static class MetadataTransitions
         if (command is ClaimUpload claim)
         {
             if (current is not null)
-                return (new(MetadataOutcome.Conflict, current.Id, current.Revision), null);
+                return (new MetadataResult(MetadataOutcome.Conflict, current.Id, current.Revision), null);
 
             var created = new FileSnapshot(claim.FileId, 1, claim.At, FileLifecycle.Pending,
                 claim.Session, null, [], [], [])
             {
                 Uploads = claim.Batch is { } batch ? [batch] : []
             };
-            return (new(MetadataOutcome.Applied, created.Id, created.Revision), created);
+            return (new MetadataResult(MetadataOutcome.Applied, created.Id, created.Revision), created);
         }
 
         if (current is null)
-            return (new(MetadataOutcome.Missing, command.FileId), null);
+            return (new MetadataResult(MetadataOutcome.Missing, command.FileId), null);
 
         if (current.Revision != command.ExpectedRevision)
-            return (new(MetadataOutcome.Conflict, current.Id, current.Revision), null);
+            return (new MetadataResult(MetadataOutcome.Conflict, current.Id, current.Revision), null);
 
         var next = command switch
         {
@@ -109,10 +109,10 @@ public static class MetadataTransitions
         };
 
         if (next is null)
-            return (new(MetadataOutcome.Blocked, current.Id, current.Revision), null);
+            return (new MetadataResult(MetadataOutcome.Blocked, current.Id, current.Revision), null);
 
         next = next with { Revision = checked(current.Revision + 1) };
-        return (new(MetadataOutcome.Applied, next.Id, next.Revision), next);
+        return (new MetadataResult(MetadataOutcome.Applied, next.Id, next.Revision), next);
     }
 
     private static string KeyForPair(string first, string second) =>

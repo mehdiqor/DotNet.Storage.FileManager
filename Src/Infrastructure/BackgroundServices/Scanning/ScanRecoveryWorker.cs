@@ -6,8 +6,11 @@ using Microsoft.Extensions.Logging;
 
 namespace FileManager.Infrastructure.BackgroundServices.Scanning;
 
-internal sealed class ScanRecoveryWorker(IServiceScopeFactory scopes, FileScanningOptions options,
-    TimeProvider clock, ILogger<ScanRecoveryWorker>? logger = null) : BackgroundService
+internal sealed class ScanRecoveryWorker(
+    IServiceScopeFactory scopes,
+    FileScanningOptions options,
+    TimeProvider clock,
+    ILogger<ScanRecoveryWorker>? logger = null) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -21,8 +24,7 @@ internal sealed class ScanRecoveryWorker(IServiceScopeFactory scopes, FileScanni
                     await using var scope = scopes.CreateAsyncScope();
                     var recovery = scope.ServiceProvider.GetRequiredService<IFileScanRecovery>();
                     cursor = (await recovery.RunAsync(cursor, cancellationToken: stoppingToken)).Cursor;
-                }
-                while (cursor is not null);
+                } while (cursor is not null);
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {

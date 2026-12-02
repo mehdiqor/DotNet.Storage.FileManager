@@ -11,7 +11,7 @@ internal sealed class MeteredReadStream(Stream source) : Stream
     public override int Read(byte[] buffer, int offset, int count) => Count(source.Read(buffer, offset, count));
     public override int Read(Span<byte> buffer) => Count(source.Read(buffer));
     public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
-        Count(await source.ReadAsync(buffer, offset, count, cancellationToken));
+        Count(await source.ReadAsync(buffer.AsMemory(offset, count), cancellationToken));
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
         Count(await source.ReadAsync(buffer, cancellationToken));
     public override void Flush() => throw new NotSupportedException();

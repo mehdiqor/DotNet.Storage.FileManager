@@ -53,7 +53,7 @@ internal sealed class EventDispatcher(IMetadataStore metadata, IEnumerable<Event
                 await store.PruneAsync(file.Id, acknowledged, clock.GetUtcNow().AddDays(-7), cancellationToken);
         }
 
-        return new(page.Count == limit ? page[^1].Id : null, delivered, failed, pending, oldest);
+        return new EventDeliveryReport(page.Count == limit ? page[^1].Id : null, delivered, failed, pending, oldest);
     }
 
     public async Task<bool> RedriveAsync(Guid fileId, string subscriber, CancellationToken cancellationToken = default)

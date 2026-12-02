@@ -18,6 +18,6 @@ internal sealed record OptimizationObjectKey(Guid WorkId, Guid LeaseToken, long 
             !long.TryParse(parts[5], NumberStyles.None, CultureInfo.InvariantCulture, out var created))
             return null;
 
-        return new(workId, leaseToken, created);
+        return new OptimizationObjectKey(workId, leaseToken, created);
     }
 }

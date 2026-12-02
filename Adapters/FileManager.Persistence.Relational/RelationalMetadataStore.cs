@@ -135,7 +135,7 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
         {
             return await _source.UseAsync(_transaction, connection =>
                 ReadReplayAsync(connection, _transaction, command, fingerprint, cancellationToken),
-                cancellationToken) ?? new(MetadataOutcome.Conflict, command.FileId);
+                cancellationToken) ?? new MetadataResult(MetadataOutcome.Conflict, command.FileId);
         }
         catch (DbException exception) when (dialect.IsRetryable(exception))
         {
@@ -211,7 +211,7 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
             if (changed == 0)
             {
                 return await ReadReplayAsync(connection, transaction, command, fingerprint, cancellationToken)
-                    ?? new(MetadataOutcome.Conflict, command.FileId);
+                    ?? new MetadataResult(MetadataOutcome.Conflict, command.FileId);
             }
         }
 
@@ -273,8 +273,8 @@ internal sealed class RelationalMetadataStore : IRelationalMetadataStore
             return null;
 
         return string.Equals(reader.GetString(1), fingerprint, StringComparison.Ordinal)
-            ? new(MetadataOutcome.Replayed, Guid.ParseExact(reader.GetString(0), "N"), reader.GetInt64(2))
-            : new(MetadataOutcome.Conflict, command.FileId);
+            ? new MetadataResult(MetadataOutcome.Replayed, Guid.ParseExact(reader.GetString(0), "N"), reader.GetInt64(2))
+            : new MetadataResult(MetadataOutcome.Conflict, command.FileId);
     }
 
 }

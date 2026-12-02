@@ -49,7 +49,7 @@ public static class LifecycleEvents
             _ => (blob?.Id, blob?.Scan)
         };
 
-        return new(command.OperationId, kind, 1, next.Id, checkedBlob ?? next.ActiveBlobId,
+        return new MetadataEvent(command.OperationId, kind, 1, next.Id, checkedBlob ?? next.ActiveBlobId,
             command.At, Sequence: next.Revision, Scope: next.Upload.IsContentAnchor ? null : next.Upload.OwnerScope,
             Available: verdict?.Verdict == ScanVerdict.Infected ? false : available ? true : null,
             ScanVerdict: verdict?.Verdict, ScanReason: verdict?.Reason, ContentId: blob?.ContentAnchorId ?? checkedBlob);

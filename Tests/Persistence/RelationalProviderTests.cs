@@ -97,7 +97,7 @@ public sealed class RelationalProviderTests(ITestOutputHelper output)
                 Assert.False(store.Capabilities.HasFlag(MetadataCapabilities.EventCapture));
                 Assert.False(store.Capabilities.HasFlag(MetadataCapabilities.HostTransactions));
                 var claim = MetadataConformance.NewUpload();
-                original = claim with { Event = new(Guid.NewGuid(), "FileClaimed", 1, claim.FileId, null, claim.At) };
+                original = claim with { Event = new MetadataEvent(Guid.NewGuid(), "FileClaimed", 1, claim.FileId, null, claim.At) };
                 Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(original)).Outcome);
                 Assert.Equal(MetadataOutcome.Applied, (await store.ApplyAsync(new AttachVerifiedBlob(
                     original.FileId, Guid.NewGuid(), 1, original.At, blob))).Outcome);
@@ -245,7 +245,7 @@ public sealed class RelationalProviderTests(ITestOutputHelper output)
         Assert.Equal(3, committed.Revision);
         Assert.Equal(reference, Assert.Single(committed.References));
         Assert.Equal(file.Id, Assert.Single(await reader.ListMatchingAsync(file.Upload.OwnerScope,
-            new(Reference: reference), null, 10)).Id);
+            new MetadataLookup(Reference: reference), null, 10)).Id);
         Assert.Equal(file.Id, Assert.Single(await reader.FindManyAsync([file.Id, Guid.NewGuid()])).Id);
         Assert.Equal(MetadataOutcome.Replayed, (await reader.ApplyAsync(attach)).Outcome);
 

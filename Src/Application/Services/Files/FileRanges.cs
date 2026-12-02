@@ -25,9 +25,9 @@ internal static class FileRanges
             throw new FileOperationException(FileError.InvalidRange, length);
 
         if (item.From is { } offset)
-            return new(offset, Math.Min(item.To ?? length - 1, length - 1));
+            return new ObjectRange(offset, Math.Min(item.To ?? length - 1, length - 1));
 
         var suffix = item.To.GetValueOrDefault();
-        return new(Math.Max(0, length - suffix), length - 1);
+        return new ObjectRange(Math.Max(0, length - suffix), length - 1);
     }
 }

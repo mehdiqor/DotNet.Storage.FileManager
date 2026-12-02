@@ -41,7 +41,7 @@ public sealed class ScanRecoveryTests
                 Assert.Null(scope.ServiceProvider.GetService<IFileEventDispatcher>());
             }
 
-            scanner.Result = new(ScanVerdict.Clean);
+            scanner.Result = new ScanResult(ScanVerdict.Clean);
             await using var reopened = await FileSdkFixture.CreateAsync(Configure, database: path, persistedStorage: storage);
             reopened.Clock.Advance(TimeSpan.FromMinutes(1));
             await using var reader = reopened.Services.CreateAsyncScope();
@@ -70,7 +70,7 @@ public sealed class ScanRecoveryTests
         await using var fixture = await FileSdkFixture.CreateAsync(files =>
         {
             files.Services.AddSingleton<IVirusScanningService>(scanner);
-            files.EnableScanning(new("fixture/v1"));
+            files.EnableScanning(new FileScanningOptions("fixture/v1"));
             var worker = files.Services.Single(item =>
                 item.ServiceType == typeof(IHostedService) && item.ImplementationType?.Name == "ScanRecoveryWorker");
             files.Services.Remove(worker);
@@ -88,8 +88,8 @@ public sealed class ScanRecoveryTests
         Assert.Null(await events.NextAsync(anchorId, 0, CancellationToken.None));
         Assert.Equal(ScanVerdict.Unscanned, (await sdk.Files.GetAsync(FileSdkFixture.Alice, alias)).Scan);
 
-        scanner.Result = new(ScanVerdict.Infected);
-        scanner.Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        scanner.Result = new ScanResult(ScanVerdict.Infected);
+        scanner.Release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         fixture.Clock.Advance(TimeSpan.FromMinutes(1));
         await using var worker = fixture.Services.CreateAsyncScope();
         await using var competitor = fixture.Services.CreateAsyncScope();
@@ -106,7 +106,7 @@ public sealed class ScanRecoveryTests
         await storage.PutAsync(key, replacement, 1, "application/octet-stream", timeout.Token);
         var now = fixture.Clock.GetUtcNow();
         var verified = new BlobVersion(newId, storage.Identity, key, new string('A', 64), 1, "application/octet-stream", now,
-            Scan: new("fixture/v1", ScanVerdict.Clean, null, now));
+            Scan: new BlobScan("fixture/v1", ScanVerdict.Clean, null, now));
         Assert.Equal(MetadataOutcome.Applied, (await metadata.ApplyAsync(new SwitchRepresentation(
             file, Guid.NewGuid(), old.Revision, now, verified), timeout.Token)).Outcome);
 

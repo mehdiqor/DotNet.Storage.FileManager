@@ -1,3 +1,7 @@
 namespace FileManager.Application.Contracts;
 
-public enum ObjectLinkAccess { Read, Write }
+public enum ObjectLinkAccess
+{
+    Read,
+    Write
+}

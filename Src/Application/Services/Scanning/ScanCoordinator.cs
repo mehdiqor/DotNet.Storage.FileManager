@@ -31,7 +31,7 @@ internal sealed class ScanCoordinator(TimeProvider clock, FileScanningOptions? o
 
         ct.ThrowIfCancellationRequested();
         return result.Verdict is ScanVerdict.Clean or ScanVerdict.Infected
-            ? new(options.Policy, result.Verdict, null, clock.GetUtcNow())
-            : new(options.Policy, ScanVerdict.Unscanned, result.Reason ?? ScanReason.ScannerUnavailable, clock.GetUtcNow());
+            ? new BlobScan(options.Policy, result.Verdict, null, clock.GetUtcNow())
+            : new BlobScan(options.Policy, ScanVerdict.Unscanned, result.Reason ?? ScanReason.ScannerUnavailable, clock.GetUtcNow());
     }
 }

@@ -7,14 +7,33 @@ namespace FileManager.Application.Interfaces.Files;
 /// <remarks>Any exception requires rollback of the complete host unit of work.</remarks>
 public interface IFileReferences
 {
-    Task AttachAsync(IMetadataStore transaction, FileActor actor, Guid fileId, HostReference reference,
+    Task AttachAsync(
+        IMetadataStore transaction,
+        FileActor actor,
+        Guid fileId,
+        HostReference reference,
         CancellationToken cancellationToken = default);
-    Task DetachAsync(IMetadataStore transaction, FileActor actor, Guid fileId, HostReference reference,
+
+    Task DetachAsync(
+        IMetadataStore transaction,
+        FileActor actor,
+        Guid fileId,
+        HostReference reference,
         CancellationToken cancellationToken = default);
-    Task ReplaceAsync(IMetadataStore transaction, FileActor actor, HostReference reference,
-        IReadOnlyCollection<Guid> fileIds, CancellationToken cancellationToken = default);
+
+    Task ReplaceAsync(
+        IMetadataStore transaction,
+        FileActor actor,
+        HostReference reference,
+        IReadOnlyCollection<Guid> fileIds,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Optionally schedules detached files for deletion when they have no other host references.</summary>
-    Task ReplaceAsync(IMetadataStore transaction, FileActor actor, HostReference reference,
-        IReadOnlyCollection<Guid> fileIds, bool scheduleDetachedDeletion, CancellationToken cancellationToken = default);
+    Task ReplaceAsync(
+        IMetadataStore transaction,
+        FileActor actor,
+        HostReference reference,
+        IReadOnlyCollection<Guid> fileIds,
+        bool scheduleDetachedDeletion,
+        CancellationToken cancellationToken = default);
 }

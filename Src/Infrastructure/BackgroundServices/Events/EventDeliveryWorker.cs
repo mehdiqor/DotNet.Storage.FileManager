@@ -6,8 +6,11 @@ using Microsoft.Extensions.Logging;
 
 namespace FileManager.Infrastructure.BackgroundServices.Events;
 
-internal sealed class EventDeliveryWorker(IServiceScopeFactory scopes, EventPolling options,
-    TimeProvider clock, ILogger<EventDeliveryWorker>? logger = null) : BackgroundService
+internal sealed class EventDeliveryWorker(
+    IServiceScopeFactory scopes,
+    EventPolling options,
+    TimeProvider clock,
+    ILogger<EventDeliveryWorker>? logger = null) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -21,8 +24,7 @@ internal sealed class EventDeliveryWorker(IServiceScopeFactory scopes, EventPoll
                     await using var scope = scopes.CreateAsyncScope();
                     var dispatcher = scope.ServiceProvider.GetRequiredService<IFileEventDispatcher>();
                     cursor = (await dispatcher.DispatchAsync(cursor, cancellationToken: stoppingToken)).Cursor;
-                }
-                while (cursor is not null);
+                } while (cursor is not null);
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {

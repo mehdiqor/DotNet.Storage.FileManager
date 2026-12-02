@@ -38,7 +38,7 @@ public sealed class EventDeliveryTests
         var connection = services.GetRequiredService<SqliteConnection>();
         await connection.OpenAsync();
         var native = services.GetRequiredService<IRelationalMetadataStore>();
-        var reference = new AddReference(id, Guid.NewGuid(), file.Revision, fixture.Clock.GetUtcNow(), new("item", "1", "main"));
+        var reference = new AddReference(id, Guid.NewGuid(), file.Revision, fixture.Clock.GetUtcNow(), new HostReference("item", "1", "main"));
         await using (var transaction = await connection.BeginTransactionAsync())
         {
             Assert.Equal(MetadataOutcome.Applied, (await native.Enlist(transaction).ApplyAsync(reference)).Outcome);

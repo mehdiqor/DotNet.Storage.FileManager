@@ -122,7 +122,7 @@ public sealed class FileAccessTests
             await transaction.CommitAsync();
         })));
 
-        var result = await sdk.Files.ListAsync(FileSdkFixture.Alice, new(LinkedTo: reference));
+        var result = await sdk.Files.ListAsync(FileSdkFixture.Alice, new FileQuery(LinkedTo: reference));
         Assert.Contains(Assert.Single(result.Files).Id, ids);
 
         async Task<Guid> UploadInSeparateScopeAsync()
@@ -164,7 +164,7 @@ public sealed class FileAccessTests
             await transaction.RollbackAsync();
         }
 
-        Assert.Empty((await sdk.Files.ListAsync(FileSdkFixture.Alice, new(LinkedTo: reference))).Files);
+        Assert.Empty((await sdk.Files.ListAsync(FileSdkFixture.Alice, new FileQuery(LinkedTo: reference))).Files);
         await using (var transaction = await connection.BeginTransactionAsync())
         {
             var enlisted = store.Enlist(transaction);
@@ -174,12 +174,12 @@ public sealed class FileAccessTests
             await transaction.CommitAsync();
         }
 
-        Assert.Equal(two, Assert.Single((await sdk.Files.ListAsync(FileSdkFixture.Alice, new(LinkedTo: reference))).Files).Id);
+        Assert.Equal(two, Assert.Single((await sdk.Files.ListAsync(FileSdkFixture.Alice, new FileQuery(LinkedTo: reference))).Files).Id);
         Assert.Equal(DeletionOutcome.RetainedByReference, (await sdk.Maintenance.DeleteAsync(FileSdkFixture.Alice, two)).Outcome);
         await using (var transaction = await connection.BeginTransactionAsync())
         {
             var deleted = await sdk.Maintenance.DeleteByEntityAsync(store.Enlist(transaction), FileSdkFixture.Alice,
-                new("invoice", "1"));
+                new FileEntity("invoice", "1"));
             Assert.Equal(DeletionOutcome.Scheduled, Assert.Single(deleted).Outcome);
             await transaction.RollbackAsync();
         }
@@ -256,13 +256,13 @@ public sealed class FileAccessTests
         {
             var sdk = first.ServiceProvider.GetRequiredService<IFileManager>();
             await Assert.ThrowsAsync<IOException>(() => FileSdkFixture.UploadAsync(sdk, "interrupted", [3, 5, 8]));
-            Assert.Single((await sdk.Files.ListAsync(FileSdkFixture.Alice, new(Status: FileLifecycle.Pending))).Files);
+            Assert.Single((await sdk.Files.ListAsync(FileSdkFixture.Alice, new FileQuery(Status: FileLifecycle.Pending))).Files);
         }
 
         await using var resumed = fixture.Services.CreateAsyncScope();
         var restarted = resumed.ServiceProvider.GetRequiredService<IFileManager>();
         Assert.Equal(1, (await restarted.Uploads.ReconcileAsync(FileSdkFixture.Alice)).Completed);
-        var file = Assert.Single((await restarted.Files.ListAsync(FileSdkFixture.Alice, new())).Files);
+        var file = Assert.Single((await restarted.Files.ListAsync(FileSdkFixture.Alice, new FileQuery())).Files);
         Assert.Equal(FileLifecycle.Available, file.Status);
 
         var edit = new FileMetadataEdit(Guid.NewGuid(), file.Revision, fixture.Clock.GetUtcNow(),

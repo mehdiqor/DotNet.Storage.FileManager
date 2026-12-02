@@ -46,6 +46,6 @@ internal sealed class FileCleanup(
                 deleted++;
         }
 
-        return new(deleted, page.Length == limit ? page[^1].Id : null);
+        return new FileCleanupResult(deleted, page.Length == limit ? page[^1].Id : null);
     }
 }

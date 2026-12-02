@@ -21,7 +21,7 @@ internal sealed class FileAccess(IFileAccessPolicy policy)
         if (!IsInScope(actor, ownerScope))
             return false;
 
-        return await policy.IsAllowedAsync(new(actor, permission, ownerScope, fileId, purpose), ct);
+        return await policy.IsAllowedAsync(new FileAuthorizationRequest(actor, permission, ownerScope, fileId, purpose), ct);
     }
 
     internal async Task<FileSnapshot> FindForTransferAsync(IMetadataStore metadata, FileActor actor,
@@ -34,7 +34,7 @@ internal sealed class FileAccess(IFileAccessPolicy policy)
         if (file is null || file.Upload.IsContentAnchor || !IsInScope(actor, file.Upload.OwnerScope))
             throw new FileOperationException(FileError.NotFound);
 
-        if (!await policy.IsAllowedAsync(new(actor, FilePermission.Transfer, file.Upload.OwnerScope,
+        if (!await policy.IsAllowedAsync(new FileAuthorizationRequest(actor, FilePermission.Transfer, file.Upload.OwnerScope,
                 file.Id, file.Upload.Purpose, destination), ct))
             throw new FileOperationException(FileError.Forbidden);
 

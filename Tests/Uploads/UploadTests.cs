@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using FileManager.Application.Contracts;
 using FileManager.Application.Contracts.Operations;
 using FileManager.Application.Contracts.Uploads;
@@ -93,7 +94,7 @@ public sealed class UploadTests
         await using var scope = catalog.Provider.CreateAsyncScope();
         var uploads = scope.ServiceProvider.GetRequiredService<IFileUploads>();
         using var source = new GeneratedStream(count);
-        var request = new StreamUpload("reject", "asset", "sample.bin", source, new(type, declared));
+        var request = new StreamUpload("reject", "asset", "sample.bin", source, new UploadContent(type, declared));
         Assert.Equal(error, (await Assert.ThrowsAsync<FileOperationException>(() => uploads.UploadAsync(Actor, request))).Code);
 
         var metadata = scope.ServiceProvider.GetRequiredService<IMetadataStore>();
@@ -108,7 +109,7 @@ public sealed class UploadTests
         var uploads = scope.ServiceProvider.GetRequiredService<IFileUploads>();
         var metadata = scope.ServiceProvider.GetRequiredService<IMetadataStore>();
         using var source = new GeneratedStream(256);
-        var request = new StreamUpload("reject", "asset", "sample.bin", source, new(MediaType, Sha256: new string('A', 64)));
+        var request = new StreamUpload("reject", "asset", "sample.bin", source, new UploadContent(MediaType, Sha256: new string('A', 64)));
 
         Assert.Equal(FileError.DigestMismatch, (await Assert.ThrowsAsync<FileOperationException>(
             () => uploads.UploadAsync(Actor, request))).Code);
@@ -154,7 +155,7 @@ public sealed class UploadTests
 
         using var changed = new GeneratedStream(20);
         Assert.Equal(FileError.Conflict, (await Assert.ThrowsAsync<FileOperationException>(() =>
-            uploads.UploadAsync(Actor, new("stream", "asset", "sample.bin", changed, new(MediaType))))).Code);
+            uploads.UploadAsync(Actor, new StreamUpload("stream", "asset", "sample.bin", changed, new UploadContent(MediaType))))).Code);
 
         await storage.CopyAsync(firstBlob.Key, "copy/sample.bin");
         var copy = Assert.IsType<StoredObject>(await storage.StatAsync("copy/sample.bin"));
@@ -174,14 +175,14 @@ public sealed class UploadTests
             await VerifyDirectAsync(catalog.Provider, storage);
         else
             Assert.Equal(FileError.PrivateLinksUnsupported, (await Assert.ThrowsAsync<FileOperationException>(() =>
-                uploads.BeginAsync(Actor, new("no-links", "asset", "sample.bin", new(MediaType))))).Code);
+                uploads.BeginAsync(Actor, new DirectUpload("no-links", "asset", "sample.bin", new UploadContent(MediaType))))).Code);
     }
 
     private static async Task VerifyDirectAsync(IServiceProvider provider, IObjectStorage storage)
     {
         UploadSessionRes session;
         using var client = new HttpClient();
-        var request = new DirectUpload("direct", "asset", "photo.bin", new(MediaType, 4), new(MediaType, 2));
+        var request = new DirectUpload("direct", "asset", "photo.bin", new UploadContent(MediaType, 4), new UploadContent(MediaType, 2));
         await using (var first = provider.CreateAsyncScope())
         {
             var uploads = first.ServiceProvider.GetRequiredService<IFileUploads>();
@@ -221,7 +222,7 @@ public sealed class UploadTests
         var now = DateTimeOffset.UtcNow;
         Assert.Equal(MetadataOutcome.Applied, (await metadata.ApplyAsync(new QuarantineVerifiedBlob(
             physical.Id, Guid.NewGuid(), physical.Revision, now, physicalBlob.Id, physicalBlob.Sha256,
-            new("fixture/v1", ScanVerdict.Infected, null, now)))).Outcome);
+            new BlobScan("fixture/v1", ScanVerdict.Infected, null, now)))).Outcome);
         Assert.Equal(FileError.Unavailable, (await Assert.ThrowsAsync<FileOperationException>(() =>
             reader.OpenAsync(Actor, file.Id))).Code);
         Assert.Equal(FileError.Unavailable, (await Assert.ThrowsAsync<FileOperationException>(() =>
@@ -237,7 +238,7 @@ public sealed class UploadTests
         Assert.False(expired.IsSuccessStatusCode);
 
         var cancelled = await resumed.BeginReplacementAsync(Actor, file.Id,
-            new(Guid.NewGuid(), Thumbnail: new(MediaType, 4)));
+            new ReplaceUpload(Guid.NewGuid(), Thumbnail: new UploadContent(MediaType, 4)));
         var cancelledTarget = Assert.Single(cancelled.Targets);
         await resumed.CancelSessionAsync(Actor, file.Id, cancelled.SessionId);
         await resumed.CancelSessionAsync(Actor, file.Id, cancelled.SessionId);
@@ -249,7 +250,7 @@ public sealed class UploadTests
             resumed.CompleteAsync(Actor, file.Id, cancelled.SessionId, cancelledTarget.Id))).Code);
 
         var replacement = await resumed.BeginReplacementAsync(Actor, file.Id,
-            new(Guid.NewGuid(), Main: new(MediaType, 4)));
+            new ReplaceUpload(Guid.NewGuid(), Main: new UploadContent(MediaType, 4)));
         var target = Assert.Single(replacement.Targets);
         await PutAsync(client, target, [5, 6, 7, 8]);
         await resumed.CompleteAsync(Actor, file.Id, replacement.SessionId, target.Id);
@@ -265,7 +266,7 @@ public sealed class UploadTests
     private static async Task PutAsync(HttpClient client, UploadTargetRes target, byte[] bytes)
     {
         using var content = new ByteArrayContent(bytes);
-        content.Headers.ContentType = new(MediaType);
+        content.Headers.ContentType = new MediaTypeHeaderValue(MediaType);
         using var result = await client.PutAsync(Assert.IsType<Uri>(target.Url, exactMatch: false), content);
         result.EnsureSuccessStatusCode();
     }
@@ -283,7 +284,7 @@ public sealed class UploadTests
         await using var scope = provider.CreateAsyncScope();
         var uploads = scope.ServiceProvider.GetRequiredService<IFileUploads>();
         using var source = new GeneratedStream(3 * 1024 * 1024);
-        var result = await uploads.UploadAsync(Actor, new(key, "asset", "sample.bin", source, new(MediaType)));
+        var result = await uploads.UploadAsync(Actor, new StreamUpload(key, "asset", "sample.bin", source, new UploadContent(MediaType)));
         Assert.InRange(source.LargestBuffer, 1, 64 * 1024);
         return result;
     }
@@ -350,7 +351,7 @@ internal sealed class UploadCatalog(ServiceProvider provider, Func<Task> cleanup
                 files.UseMongoDb(client, name);
 
             files.UseAuthorization<AllowFixtureActor>()
-                .ConfigureUploads(options => options.Purposes.Add("asset", new(4_000_000,
+                .ConfigureUploads(options => options.Purposes.Add("asset", new UploadPurpose(4_000_000,
                     new HashSet<string> { UploadTests.MediaType, "image/png" }, ReuseVerifiedContent: true)));
         }).BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         var catalog = new UploadCatalog(provider, async () =>

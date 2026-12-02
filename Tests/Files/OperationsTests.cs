@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using FileManager.Application.Contracts.Operations;
+using FileManager.Application.Contracts.Uploads;
 using FileManager.Application.Interfaces;
 using FileManager.Application.Interfaces.Operations;
 using FileManager.Application.Services.Operations;
@@ -60,7 +61,7 @@ public sealed class OperationsTests
         {
             files.AddStorageLocation(_ => target);
             files.ConfigureUploads(options => options.Purposes.Add(
-                "asset", new(1024, new HashSet<string> { "application/octet-stream" })));
+                "asset", new UploadPurpose(1024, new HashSet<string> { "application/octet-stream" })));
         }, persistedStorage: source);
         await using var scope = fixture.Services.CreateAsyncScope();
         var provider = scope.ServiceProvider;
@@ -95,7 +96,7 @@ public sealed class OperationsTests
         await using var fixture = await FileSdkFixture.CreateAsync(files =>
         {
             files.Services.AddSingleton(processor);
-            files.UseMediaOptimizer<ControlledOptimizer>(new(new HashSet<string> { "asset" }, MaximumInputBytes: 32));
+            files.UseMediaOptimizer<ControlledOptimizer>(new MediaOptimizationOptions(new HashSet<string> { "asset" }, MaximumInputBytes: 32));
         });
         await using var scope = fixture.Services.CreateAsyncScope();
         var sdk = scope.ServiceProvider.GetRequiredService<IFileManager>();
@@ -122,7 +123,7 @@ public sealed class OperationsTests
         await using var fixture = await FileSdkFixture.CreateAsync(files =>
         {
             files.Services.AddSingleton(processor);
-            files.UseMediaOptimizer<ControlledOptimizer>(new(new HashSet<string> { "asset" },
+            files.UseMediaOptimizer<ControlledOptimizer>(new MediaOptimizationOptions(new HashSet<string> { "asset" },
                 PollInterval: TimeSpan.FromMilliseconds(20)));
         });
         await using var scope = fixture.Services.CreateAsyncScope();
@@ -149,8 +150,8 @@ public sealed class OperationsTests
             Assert.Equal(0, tool.ExitCode);
             await using var file = File.OpenRead(path);
             var stopwatch = Stopwatch.StartNew();
-            var optimizer = new PngOptimizer(new());
-            await using var output = await optimizer.OptimizeAsync(new(file, "image/png", file.Length), CancellationToken.None);
+            var optimizer = new PngOptimizer(new NativeMediaOptions());
+            await using var output = await optimizer.OptimizeAsync(new MediaOptimizationInput(file, "image/png", file.Length), CancellationToken.None);
             Assert.NotNull(output);
             Assert.True(output.Length < file.Length / 2);
             Console.WriteLine($"png-gradient-512: {file.Length} -> {output.Length} bytes in {stopwatch.Elapsed.TotalMilliseconds:F0} ms");
@@ -178,10 +179,10 @@ public sealed class OperationsTests
             await tool.WaitForExitAsync();
             Assert.Equal(0, tool.ExitCode);
             await using var file = File.OpenRead(path);
-            var optimizer = new JpegOptimizer(new());
-            Assert.Null(await optimizer.ProcessAsync(new(file, "image/jpeg", file.Length), CancellationToken.None));
+            var optimizer = new JpegOptimizer(new NativeMediaOptions());
+            Assert.Null(await optimizer.ProcessAsync(new MediaOptimizationInput(file, "image/jpeg", file.Length), CancellationToken.None));
             var converted = Assert.IsType<MediaOptimizationResult>(await optimizer.ProcessAsync(
-                new(file, "image/jpeg", file.Length, "image/webp"), CancellationToken.None));
+                new MediaOptimizationInput(file, "image/jpeg", file.Length, "image/webp"), CancellationToken.None));
             await using var output = converted.Content;
             Assert.Equal("image/webp", converted.MediaType);
             Assert.True(output.Length < file.Length / 2);
@@ -215,8 +216,8 @@ public sealed class OperationsTests
 
             await using var file = File.OpenRead(path);
             var stopwatch = Stopwatch.StartNew();
-            var optimizer = new Mp4Optimizer(new());
-            await using var output = await optimizer.OptimizeAsync(new(file, "video/mp4", file.Length), CancellationToken.None);
+            var optimizer = new Mp4Optimizer(new NativeMediaOptions());
+            await using var output = await optimizer.OptimizeAsync(new MediaOptimizationInput(file, "video/mp4", file.Length), CancellationToken.None);
             Assert.NotNull(output);
             Assert.True(output.Length < file.Length / 2);
             Console.WriteLine($"mp4-padded-64: {file.Length} -> {output.Length} bytes in {stopwatch.Elapsed.TotalMilliseconds:F0} ms");
@@ -235,11 +236,11 @@ public sealed class OperationsTests
         {
             files.ConfigureUploads(options =>
             {
-                options.Purposes.Add("gallery", new(4096, new HashSet<string> { "image/jpeg" }));
-                options.Purposes.Add("archive", new(4096, new HashSet<string> { "image/jpeg" }));
+                options.Purposes.Add("gallery", new UploadPurpose(4096, new HashSet<string> { "image/jpeg" }));
+                options.Purposes.Add("archive", new UploadPurpose(4096, new HashSet<string> { "image/jpeg" }));
             });
-            files.ConfigureMediaOptimization(new(new HashSet<string> { "gallery", "archive" }, Conversions:
-                [new("gallery", "image/jpeg", "image/webp")])).AddMediaOptimizer<ConversionFixture>("image/jpeg");
+            files.ConfigureMediaOptimization(new MediaOptimizationOptions(new HashSet<string> { "gallery", "archive" }, Conversions:
+                [new MediaConversion("gallery", "image/jpeg", "image/webp")])).AddMediaOptimizer<ConversionFixture>("image/jpeg");
         }, persistedStorage: storage);
         await using var scope = fixture.Services.CreateAsyncScope();
         var sdk = scope.ServiceProvider.GetRequiredService<IFileManager>();
@@ -272,7 +273,7 @@ public sealed class OperationsTests
         {
             using var input = new MemoryStream(jpeg);
             var result = await sdk.Uploads.UploadAsync(FileSdkFixture.Alice,
-                new(purpose, purpose, "sample.jpg", input, new("image/jpeg")));
+                new StreamUpload(purpose, purpose, "sample.jpg", input, new UploadContent("image/jpeg")));
             return result.FileId;
         }
     }
@@ -283,7 +284,7 @@ public sealed class OperationsTests
             Task.FromResult<Stream?>(null);
 
         public Task<MediaOptimizationResult?> ProcessAsync(MediaOptimizationInput input, CancellationToken cancellationToken) =>
-            Task.FromResult<MediaOptimizationResult?>(new(new MemoryStream("RIFF0000WEBP"u8.ToArray()), "image/webp"));
+            Task.FromResult<MediaOptimizationResult?>(new MediaOptimizationResult(new MemoryStream("RIFF0000WEBP"u8.ToArray()), "image/webp"));
     }
 
     private sealed class ControlledOptimizer : IMediaOptimizer

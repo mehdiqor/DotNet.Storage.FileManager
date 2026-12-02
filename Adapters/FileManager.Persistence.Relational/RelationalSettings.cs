@@ -16,7 +16,7 @@ internal sealed partial class RelationalSettings
     internal static RelationalSettings Create(RelationalDialect dialect, RelationalMetadataOptions? options)
     {
         ArgumentNullException.ThrowIfNull(dialect);
-        options ??= new();
+        options ??= new RelationalMetadataOptions();
 
         if (!Identifier().IsMatch(options.TablePrefix))
             throw new ArgumentException("The table prefix must be a lowercase SQL identifier up to 24 characters.", nameof(options));

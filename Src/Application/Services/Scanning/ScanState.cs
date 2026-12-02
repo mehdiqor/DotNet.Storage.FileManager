@@ -14,7 +14,7 @@ internal sealed class ScanState(IMetadataStore metadata)
         if (actual is not { State: FileLifecycle.Available } ||
             actual.Versions.FirstOrDefault(value => value.Id == actual.ActiveBlobId &&
                 value.Key == blob.Key && value.Store == blob.Store && value.Sha256 == blob.Sha256) is not { } physical)
-            return new("unavailable", ScanVerdict.Pending, ScanReason.ObjectUnavailable, blob.VerifiedAt);
+            return new BlobScan("unavailable", ScanVerdict.Pending, ScanReason.ObjectUnavailable, blob.VerifiedAt);
 
         return physical.Scan;
     }

@@ -52,7 +52,7 @@ internal sealed class FileScanRecovery(
             }
         }
 
-        return new(page.Count == limit ? page[^1].Id : null, claimed, resolved, pending, oldest);
+        return new ScanRecoveryReport(page.Count == limit ? page[^1].Id : null, claimed, resolved, pending, oldest);
     }
 
     private async Task<(bool Claimed, bool Resolved)> ProcessAsync(Guid fileId, BlobVersion blob, int attempts, CancellationToken ct)

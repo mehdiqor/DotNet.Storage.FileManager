@@ -16,12 +16,12 @@ public static class MetadataLookupKeys
             yield break;
 
         var scope = file.Upload.OwnerScope;
-        yield return For(scope, new(Status: file.State));
+        yield return For(scope, new MetadataLookup(Status: file.State));
 
         foreach (var reference in file.References)
         {
-            yield return For(scope, new(Reference: reference));
-            yield return For(scope, new(Reference: reference with { Slot = string.Empty }));
+            yield return For(scope, new MetadataLookup(Reference: reference));
+            yield return For(scope, new MetadataLookup(Reference: reference with { Slot = string.Empty }));
         }
 
         foreach (var blob in file.Versions)
@@ -29,8 +29,8 @@ public static class MetadataLookupKeys
             if (blob.Id != file.ActiveBlobId && blob.Id != file.ThumbnailBlobId)
                 continue;
 
-            yield return For(scope, new(StorageKey: blob.Key));
-            yield return For(scope, new(Digest: blob.Sha256));
+            yield return For(scope, new MetadataLookup(StorageKey: blob.Key));
+            yield return For(scope, new MetadataLookup(Digest: blob.Sha256));
         }
     }
 }

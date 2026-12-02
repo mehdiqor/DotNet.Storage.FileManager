@@ -103,7 +103,7 @@ internal sealed class S3Service : IObjectStorage, IDisposable
                 Key = key,
                 VersionId = versionId
             }, cancellationToken);
-            return new(result.ContentLength, result.ETag, result.VersionId, result.Headers.ContentType);
+            return new StoredObject(result.ContentLength, result.ETag, result.VersionId, result.Headers.ContentType);
         }
         catch (AmazonS3Exception exception) when (exception.StatusCode == HttpStatusCode.NotFound)
         {
@@ -206,7 +206,7 @@ internal sealed class S3Service : IObjectStorage, IDisposable
                 ContinuationToken = cursor
             }, cancellationToken);
             foreach (var entry in page.S3Objects ?? [])
-                yield return new(entry.Key, entry.Size.GetValueOrDefault());
+                yield return new ObjectEntry(entry.Key, entry.Size.GetValueOrDefault());
 
             cursor = page.NextContinuationToken;
         }

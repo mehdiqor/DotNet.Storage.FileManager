@@ -8,7 +8,7 @@ internal static class ScanTransitions
     internal static ImmutableArray<MetadataWork> AddWork(
         FileSnapshot file, BlobVersion blob, DateTimeOffset at) =>
         blob.ContentAnchorId is null && blob.Scan?.Verdict is ScanVerdict.Unscanned or ScanVerdict.Pending
-            ? file.Work.Add(new(blob.Id, MetadataWorkKind.Scan, at.AddSeconds(5)))
+            ? file.Work.Add(new MetadataWork(blob.Id, MetadataWorkKind.Scan, at.AddSeconds(5)))
             : file.Work;
 
     internal static FileSnapshot? RenewScan(FileSnapshot file, RenewScanLease command)

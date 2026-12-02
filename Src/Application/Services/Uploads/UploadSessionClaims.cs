@@ -87,7 +87,7 @@ internal sealed class UploadSessionClaims(IMetadataStore metadata,
         if (thumbnail is not null)
             targets.Add(CreateTarget(RepresentationSlot.Thumbnail, thumbnail));
 
-        return new(id, fingerprint, clock.GetUtcNow().Add(options.SessionLifetime), direct, targets.ToImmutable(), locations.For(StorageArea.Temporary).Identity);
+        return new UploadBatch(id, fingerprint, clock.GetUtcNow().Add(options.SessionLifetime), direct, targets.ToImmutable(), locations.For(StorageArea.Temporary).Identity);
     }
 
     private static UploadTargetState CreateTarget(RepresentationSlot slot, UploadContent content) =>

@@ -7,8 +7,11 @@ using Microsoft.Extensions.Logging;
 
 namespace FileManager.Infrastructure.BackgroundServices.Operations;
 
-internal sealed class MediaOptimizationWorker(IServiceScopeFactory scopes, MediaOptimizationOptions options,
-    TimeProvider clock, ILogger<MediaOptimizationWorker> logger) : BackgroundService
+internal sealed class MediaOptimizationWorker(
+    IServiceScopeFactory scopes,
+    MediaOptimizationOptions options,
+    TimeProvider clock,
+    ILogger<MediaOptimizationWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -38,8 +41,7 @@ internal sealed class MediaOptimizationWorker(IServiceScopeFactory scopes, Media
                     }
 
                     cursor = page.Count == 100 ? page[^1].Id : null;
-                }
-                while (cursor is not null);
+                } while (cursor is not null);
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {

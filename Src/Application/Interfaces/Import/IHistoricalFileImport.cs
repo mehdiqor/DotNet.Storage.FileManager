@@ -7,8 +7,15 @@ namespace FileManager.Application.Interfaces.Import;
 
 public interface IHistoricalFileImport
 {
-    Task<PreparedHistoricalFile> VerifyAsync(FileActor actor, HistoricalFile record, long maximumBytes,
+    Task<PreparedHistoricalFile> VerifyAsync(
+        FileActor actor,
+        HistoricalFile record,
+        long maximumBytes,
         CancellationToken cancellationToken = default);
-    Task<MetadataOutcome> StageAsync(IMetadataStore transaction, FileActor actor, PreparedHistoricalFile prepared,
+
+    Task<MetadataOutcome> StageAsync(
+        IMetadataStore transaction,
+        FileActor actor,
+        PreparedHistoricalFile prepared,
         CancellationToken cancellationToken = default);
 }

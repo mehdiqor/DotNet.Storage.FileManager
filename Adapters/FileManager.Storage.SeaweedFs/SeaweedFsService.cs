@@ -61,7 +61,7 @@ internal sealed class SeaweedFsService : IObjectStorage, IDisposable
             return null;
 
         response.EnsureSuccessStatusCode();
-        return new(response.Content.Headers.ContentLength ?? throw new FileOperationException(FileError.Unavailable),
+        return new StoredObject(response.Content.Headers.ContentLength ?? throw new FileOperationException(FileError.Unavailable),
             response.Headers.ETag?.ToString(), MediaType: response.Content.Headers.ContentType?.MediaType);
     }
 
@@ -167,7 +167,7 @@ internal sealed class SeaweedFsService : IObjectStorage, IDisposable
                     }
                     else if (key.StartsWith(prefix, StringComparison.Ordinal))
                     {
-                        yield return new(key, entry.FileSize);
+                        yield return new ObjectEntry(key, entry.FileSize);
                     }
                 }
 

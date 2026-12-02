@@ -22,7 +22,7 @@ internal static class FileSnapshotExtensions
         {
             var main = file.GetRepresentation(RepresentationSlot.Main);
             var thumbnail = file.GetRepresentation(RepresentationSlot.Thumbnail);
-            return new(file.Id, file.Upload.Name, file.Upload.Title, file.Upload.Purpose, file.State,
+            return new FileRes(file.Id, file.Upload.Name, file.Upload.Title, file.Upload.Purpose, file.State,
                 file.CreatedAt, file.Revision, main?.ContentType, main?.Length,
                 CanExpose(scan) ? main?.ToMini(file.Id, file.Upload.Name, RepresentationSlot.Main, links) : null,
                 CanExpose(thumbnailScan) ? thumbnail?.ToMini(file.Id, file.Upload.Name, RepresentationSlot.Thumbnail, links) : null,

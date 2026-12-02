@@ -23,7 +23,7 @@ internal sealed class BlobPublisher(IMetadataStore metadata, StorageLocations lo
             var persisted = await WriteVerifiedAsync(key, target.MediaType, upload, ct);
             OperationMetrics.Uploaded.Add(upload.Length);
             var verdict = await ScanAsync(upload, target.Name ?? file.Upload.Name, ct);
-            return new(target.Id, Storage.Identity, key, upload.Digest, upload.Length,
+            return new BlobVersion(target.Id, Storage.Identity, key, upload.Digest, upload.Length,
                 target.MediaType, clock.GetUtcNow(), ETag: persisted.ETag, VersionId: persisted.VersionId, Scan: verdict,
                 Name: target.Name, Title: target.Title);
         }

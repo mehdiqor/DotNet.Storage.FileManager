@@ -6,11 +6,16 @@ using FilePorter.Domain.Exceptions;
 
 namespace FilePorter.Application.Services.Operations;
 
-internal sealed class InlineOptimization(UploadSpool spool, Func<string, IMediaOptimizer?> resolve,
+internal sealed class InlineOptimization(
+    UploadSpool spool,
+    Func<string, IMediaOptimizer?> resolve,
     OptimizationLimits? limits = null)
 {
     internal async Task<(VerifiedUpload Bytes, string MediaType)?> TryAsync(
-        VerifiedUpload original, string purpose, string type, CancellationToken ct)
+        VerifiedUpload original,
+        string purpose,
+        string type,
+        CancellationToken ct)
     {
         if (limits is null || !limits.Options.Purposes.Contains(purpose) ||
             original.Length > limits.Options.MaximumInputBytes || resolve(type) is not { } optimizer ||
@@ -24,7 +29,11 @@ internal sealed class InlineOptimization(UploadSpool spool, Func<string, IMediaO
         {
             var conversion = options.Conversions?.SingleOrDefault(rule => rule.Purpose == purpose && rule.SourceMediaType == type);
             original.Stream.Position = 0;
-            var input = new MediaOptimizationInput(original.Stream, type, original.Length, conversion?.TargetMediaType);
+            var input = new MediaOptimizationInput(
+                original.Stream,
+                type,
+                original.Length,
+                conversion?.TargetMediaType);
             var result = await optimizer.ProcessAsync(input, timeout.Token);
             if (result is null || ReferenceEquals(result.Content, original.Stream))
                 return null;
@@ -34,7 +43,11 @@ internal sealed class InlineOptimization(UploadSpool spool, Func<string, IMediaO
                 return null;
 
             var policy = new UploadPurpose(original.Length, new HashSet<string> { result.MediaType });
-            var verified = await spool.VerifyAsync(candidate, new UploadContent(result.MediaType), policy, timeout.Token);
+            var verified = await spool.VerifyAsync(
+                candidate,
+                new UploadContent(result.MediaType),
+                policy,
+                timeout.Token);
             if (verified.Length < original.Length && 1 - (double)verified.Length / original.Length >= options.MinimumSavings)
                 return (verified, result.MediaType);
 

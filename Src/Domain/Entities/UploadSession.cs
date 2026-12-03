@@ -30,12 +30,29 @@ public sealed record UploadSession
     public bool Complete => (Main is null || Main.Published is not null) &&
         (Thumbnail is null || Thumbnail.Published is not null);
 
-    public static UploadSession Create(CatalogFile file, string actorKey, string identity, string fingerprint, string store, bool direct,
-        DateTimeOffset expiresAt, DateTimeOffset cleanupAt, UploadContent? main, UploadContent? thumbnail) =>
+    public static UploadSession Create(
+        CatalogFile file,
+        string actorKey,
+        string identity,
+        string fingerprint,
+        string store,
+        bool direct,
+        DateTimeOffset expiresAt,
+        DateTimeOffset cleanupAt,
+        UploadContent? main,
+        UploadContent? thumbnail) =>
         new()
         {
-            Id = Guid.NewGuid(), FileId = file.Id, OwnerScope = file.OwnerScope, ActorKey = actorKey, Identity = identity,
-            Fingerprint = fingerprint, Store = store, Direct = direct, ExpiresAt = expiresAt, CleanupAt = cleanupAt,
+            Id = Guid.NewGuid(),
+            FileId = file.Id,
+            OwnerScope = file.OwnerScope,
+            ActorKey = actorKey,
+            Identity = identity,
+            Fingerprint = fingerprint,
+            Store = store,
+            Direct = direct,
+            ExpiresAt = expiresAt,
+            CleanupAt = cleanupAt,
             Main = main is null ? null : UploadTarget.Create(RepresentationSlot.Main, main),
             Thumbnail = thumbnail is null ? null : UploadTarget.Create(RepresentationSlot.Thumbnail, thumbnail)
         };
@@ -47,6 +64,9 @@ public sealed record UploadSession
         if (Thumbnail is { } thumbnail)
             yield return thumbnail;
     }
+
+    internal UploadTarget GetTarget(Guid id) =>
+        Targets().SingleOrDefault(target => target.Id == id) ?? throw new FileOperationException(FileError.NotFound);
 
     internal UploadSession SetTarget(UploadTarget target) => target.Slot == RepresentationSlot.Main
         ? this with { Main = target }

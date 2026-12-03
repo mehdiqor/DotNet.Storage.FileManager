@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FilePorter.Application.Contracts;
 using FilePorter.Domain.Enums;
 using FilePorter.Domain.Exceptions;
 
@@ -24,7 +25,13 @@ public sealed record CatalogFile
     public int SessionCount { get; init; }
     public DateTimeOffset? DeleteAfter { get; init; }
 
-    public static CatalogFile Create(Guid id, string scope, string purpose, string name, string? title, DateTimeOffset now) =>
+    public static CatalogFile Create(
+        Guid id,
+        string scope,
+        string purpose,
+        string name,
+        string? title,
+        DateTimeOffset now) =>
         new() { Id = id, OwnerScope = scope, Purpose = purpose, Name = name, Title = title, CreatedAt = now };
 
     public Representation? GetSlot(RepresentationSlot slot) => slot switch
@@ -33,6 +40,36 @@ public sealed record CatalogFile
         RepresentationSlot.Thumbnail => Thumbnail,
         _ => throw new FileOperationException(FileError.InvalidRequest)
     };
+
+    internal Representation GetReadableSlot(RepresentationSlot slot, string store, bool signed)
+    {
+        var representation = GetSlot(slot);
+        if (representation is null || representation.Store != store)
+            throw new FileOperationException(FileError.Unavailable);
+
+        var verdict = representation.Scan?.Verdict;
+        if (verdict == ScanVerdict.Infected || signed && verdict == ScanVerdict.Unscanned)
+            throw new FileOperationException(FileError.Unavailable);
+
+        return representation;
+    }
+
+    internal CatalogFile RequestDeletion(DateTimeOffset due) => this with
+    {
+        State = FileLifecycle.Deleting,
+        ActiveSession = null,
+        DeleteAfter = due
+    };
+
+    internal CatalogFile ReleaseSession(Guid sessionId, DateTimeOffset pendingDeletion)
+    {
+        if (ActiveSession != sessionId)
+            return this;
+
+        return State == FileLifecycle.Pending
+            ? RequestDeletion(pendingDeletion)
+            : this with { ActiveSession = null };
+    }
 
     internal CatalogFile SetSlot(RepresentationSlot slot, Representation value) => slot switch
     {

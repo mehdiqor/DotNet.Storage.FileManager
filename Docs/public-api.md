@@ -13,4 +13,41 @@ Resolve a scoped `IFileService` for operations. Pass the authenticated actor's s
 
 Each file retains the active main and optional thumbnail. Existing targets stay active when replacement changes a different slot. Upload retries are scoped to actor, owner and operation identity. Reuse a key with identical input until the session expires. After expiry and before cleanup the same key returns expiry. A key can start a fresh upload once its session is purged. Competing finalizers may return the committed result or `FileError.Conflict`. Retry conflicts with the original session and target.
 
-The host owns attachment tables, counters, ordering and outbox delivery. It stores the returned ID in its own transaction and checks retained references before asking FilePorter to delete. Authorized management code should account for partial success if the host transaction fails after an upload. FilePorter errors expose symbolic `FileError` codes for the host to map to its own responses.
+The host owns attachment tables, counters, ordering and outbox delivery. It stores the returned ID in its own transaction and checks retained references before asking FilePorter to delete. Authorized management code should account for partial success if the host transaction fails after an upload.
+
+## Handling FilePorter errors
+
+Use `FilePorter.Domain.Exceptions.FilePorterException` to catch errors reported by the core package or its adapters. Use the stable `Code` property to decide how to respond or localize the error.
+
+| Exception | When to handle it |
+| --- | --- |
+| `FileOperationException` | File access, input validation, upload conflicts and other operation failures. For `FileError.InvalidRange`, `ResourceLength` can help the host form a range response. |
+| `FilePorterConfigurationException` | Invalid registration, connection strings or provider settings. `ParamName` identifies the affected input when available. |
+| `FilePorterCatalogException` | A legacy prefix, unsupported catalog version or topology, or invalid persisted catalog data. |
+
+For example, a host can use this mapping inside its HTTP exception handler.
+
+```csharp
+using FilePorter.Domain.Exceptions;
+
+static int? GetFilePorterStatus(Exception exception) =>
+    exception is FilePorterException error
+        ? error.Code switch
+        {
+            FileError.NotFound => 404,
+            FileError.Forbidden => 403,
+            FileError.Conflict => 409,
+            FileError.Expired => 410,
+            FileError.TooLarge => 413,
+            FileError.UnsupportedFormat => 415,
+            FileError.InvalidRange => 416,
+            FileError.PrivateLinksUnsupported => 501,
+            FileError.Unavailable => 503,
+            FileError.InvalidRequest or FileError.InvalidUpload or FileError.LengthMismatch
+                or FileError.DigestMismatch or FileError.SignatureMismatch => 400,
+            _ => 500
+        }
+        : null;
+```
+
+A matching `catch (FilePorterException error)` also handles these types in a console or worker. Use `error.Code` for the public response and treat `Message` and `InnerException` as diagnostic details. Caller cancellation uses `OperationCanceledException`. Exceptions from provider drivers and host callbacks can reach the host with their original types.

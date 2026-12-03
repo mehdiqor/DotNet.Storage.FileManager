@@ -1,7 +1,9 @@
 namespace FilePorter.Domain.Exceptions;
 
-public sealed class FileOperationException(FileError code, long? resourceLength = null) : Exception(code.ToString())
+/// <summary>An error reported by a file operation.</summary>
+public sealed class FileOperationException(
+    FileError code,
+    long? resourceLength = null) : FilePorterException(code)
 {
-    public FileError Code { get; } = code;
     public long? ResourceLength { get; } = resourceLength;
 }

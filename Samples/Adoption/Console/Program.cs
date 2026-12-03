@@ -1,12 +1,12 @@
-using Amazon.S3;
 using Amazon.S3.Model;
-using FileManager;
-using FileManager.Application.Contracts;
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Application.Interfaces;
-using FileManager.Domain.Exceptions;
-using FileManager.Persistence.Sqlite;
-using FileManager.Storage.S3;
+using Amazon.S3;
+using FileManager.Persistence.Sqlite.Framework.Extensions;
+using FileManager.Storage.S3.Framework.Extensions;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Interfaces;
+using FilePorter.Domain.Exceptions;
+using FilePorter.Framework.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
 if (args is not [var endpoint, var accessKey, var secretKey, var sqliteFile])
@@ -14,14 +14,17 @@ if (args is not [var endpoint, var accessKey, var secretKey, var sqliteFile])
 
 using var s3 = new AmazonS3Client(accessKey, secretKey, new AmazonS3Config
 {
-    ServiceURL = endpoint, AuthenticationRegion = "us-east-1", ForcePathStyle = true
+    ServiceURL = endpoint,
+    AuthenticationRegion = "us-east-1",
+    ForcePathStyle = true
 });
 using var http = new HttpClient();
 var bucket = $"fileporter-adoption-{Guid.NewGuid():N}";
 await s3.PutBucketAsync(new PutBucketRequest { BucketName = bucket });
 await s3.PutBucketVersioningAsync(new PutBucketVersioningRequest
 {
-    BucketName = bucket, VersioningConfig = new S3BucketVersioningConfig { Status = VersionStatus.Enabled }
+    BucketName = bucket,
+    VersioningConfig = new S3BucketVersioningConfig { Status = VersionStatus.Enabled }
 });
 
 var services = new ServiceCollection();
@@ -51,7 +54,12 @@ var actor = new FileActor("operator-1", "account-5");
 const string pdf = "application/pdf";
 var original = "%PDF-1.7\nfileporter sample"u8.ToArray();
 using var input = new MemoryStream(original);
-var uploaded = await files.UploadAsync(actor, new StreamUpload("invoice-42", "invoice", "invoice.pdf", input, new(pdf)));
+var uploaded = await files.UploadAsync(actor, new StreamUpload(
+    "invoice-42",
+    "invoice",
+    "invoice.pdf",
+    input,
+    new(pdf)));
 
 await using (var read = await files.OpenAsync(actor, uploaded.FileId, range: new(0, 4)))
 {
@@ -62,13 +70,16 @@ await using (var read = await files.OpenAsync(actor, uploaded.FileId, range: new
 
 var attachments = new Dictionary<string, Guid>
 {
-    ["invoice-42"] = uploaded.FileId, ["payment-9"] = uploaded.FileId
+    ["invoice-42"] = uploaded.FileId,
+    ["payment-9"] = uploaded.FileId
 };
 var originalLink = await files.GetLinkAsync(actor, uploaded.FileId, grace);
 Check((await http.GetByteArrayAsync(originalLink)).SequenceEqual(original), "signed download");
 
 var replacement = "%PDF-1.7\nreplacement"u8.ToArray();
-var session = await files.BeginReplacementAsync(actor, uploaded.FileId,
+var session = await files.BeginReplacementAsync(
+    actor,
+    uploaded.FileId,
     new ReplaceUpload(Guid.NewGuid(), new UploadContent(pdf, replacement.Length)));
 var target = session.Targets.Single();
 var staging = target.Url ?? throw new InvalidOperationException("The selected object store issued no write link.");
@@ -122,7 +133,9 @@ static void Check(bool success, string operation)
 
 sealed class DemoAccess : IFileAccessPolicy
 {
-    public async Task<bool> IsAllowedAsync(FileAuthorizationRequest request, CancellationToken cancellationToken = default)
+    public async Task<bool> IsAllowedAsync(
+        FileAuthorizationRequest request,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return await Task.FromResult(request.Actor is { Subject: "operator-1", OwnerScope: "account-5" });

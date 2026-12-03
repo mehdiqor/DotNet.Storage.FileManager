@@ -16,5 +16,10 @@ public enum FileError
     Expired,
     PrivateLinksUnsupported,
     InvalidRange,
-    InvalidRequest
+    InvalidRequest,
+    InvalidConfiguration,
+    LegacyCatalog,
+    UnsupportedCatalogVersion,
+    UnsupportedCatalogTopology,
+    InvalidCatalogData
 }

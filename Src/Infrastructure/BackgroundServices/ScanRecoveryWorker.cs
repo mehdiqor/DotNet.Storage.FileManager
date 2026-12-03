@@ -6,7 +6,10 @@ using Microsoft.Extensions.Hosting;
 
 namespace FilePorter.Infrastructure.BackgroundServices;
 
-internal sealed class ScanRecoveryWorker(IServiceScopeFactory scopes, FileScanningOptions options, TimeProvider clock,
+internal sealed class ScanRecoveryWorker(
+    IServiceScopeFactory scopes,
+    FileScanningOptions options,
+    TimeProvider clock,
     FilePorterLog<ScanRecoveryWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -27,7 +30,6 @@ internal sealed class ScanRecoveryWorker(IServiceScopeFactory scopes, FileScanni
             {
                 log.WorkerFailure();
             }
-        }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
+        } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 }

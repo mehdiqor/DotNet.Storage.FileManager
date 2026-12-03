@@ -42,6 +42,20 @@ public sealed class ProviderConformanceTests
 
         await using var scope = provider.CreateAsyncScope();
         var service = Get(scope);
+        using var invalidInput = new MemoryStream(Data);
+        await ErrorAsync(FileError.InvalidUpload, () =>
+            service.UploadAsync(Actor, new StreamUpload(
+                "invalid-name",
+                "file",
+                "../document.bin",
+                invalidInput,
+                Declaration(Data))));
+        await ErrorAsync(FileError.InvalidUpload, () =>
+            service.BeginAsync(Actor, new DirectUpload("invalid-title", "file", "document.bin", Declaration(Data) with
+            {
+                Title = "unsafe\nname"
+            })));
+
         var first = await UploadAsync(service, "first");
         Assert.Equal(first, await UploadAsync(service, "first"));
         await ErrorAsync(FileError.Conflict, () => UploadAsync(service, "first", Changed));
@@ -88,7 +102,10 @@ public sealed class ProviderConformanceTests
         Assert.Equal(session.SessionId, replay.SessionId);
         Assert.Equal(session.Targets, replay.Targets);
         await ErrorAsync(FileError.Conflict, () => service.BeginAsync(Actor, request with { Name = "different.bin" }));
-        await ErrorAsync(FileError.NotFound, () => service.GetSessionAsync(Actor with { Subject = "other" }, session.FileId, session.SessionId));
+        await ErrorAsync(FileError.NotFound, () => service.GetSessionAsync(
+            Actor with { Subject = "other" },
+            session.FileId,
+            session.SessionId));
 
         var main = session.Targets.Single(target => target.Slot == RepresentationSlot.Main);
         var key = TestStorage.Key(main.Url);
@@ -147,7 +164,11 @@ public sealed class ProviderConformanceTests
         await provider.InitializeFilePorterAsync();
         await using var scope = provider.CreateAsyncScope();
         var service = Get(scope);
-        var session = await service.BeginAsync(Actor, new DirectUpload("direct", "file", "document.bin", Declaration(Data)));
+        var session = await service.BeginAsync(Actor, new DirectUpload(
+            "direct",
+            "file",
+            "document.bin",
+            Declaration(Data)));
         var target = Assert.Single(session.Targets);
         host.Storage.Stage(TestStorage.Key(target.Url), Data);
 
@@ -284,7 +305,10 @@ public sealed class ProviderConformanceTests
                 else
                 {
                     using var bytes = new MemoryStream(Changed);
-                    await service.ReplaceStreamsAsync(Actor, id, new StreamReplacement(Guid.NewGuid(), new(bytes, Declaration(Changed))));
+                    await service.ReplaceStreamsAsync(
+                        Actor,
+                        id,
+                        new StreamReplacement(Guid.NewGuid(), new(bytes, Declaration(Changed))));
                 }
 
                 release.TrySetResult();
@@ -328,16 +352,27 @@ public sealed class ProviderConformanceTests
 
         using (var wrongLength = new MemoryStream(original))
             await ErrorAsync(FileError.LengthMismatch, () => service.UploadAsync(Actor, new StreamUpload(
-                "invalid", "file", "image.jpg", wrongLength, new("image/jpeg", original.Length - 1))));
+                "invalid",
+                "file",
+                "image.jpg",
+                wrongLength,
+                new("image/jpeg", original.Length - 1))));
         Assert.Empty(scanned);
 
         using var input = new MemoryStream(original);
         var preserved = await service.UploadAsync(Actor, new StreamUpload(
-            "preserve", "file", "image.jpg", input, Declaration(original, "image/jpeg")));
+            "preserve",
+            "file",
+            "image.jpg",
+            input,
+            Declaration(original, "image/jpeg")));
         await AssertPublishedAsync(preserved.FileId, TestOptimizer.SmallerJpeg, "image/jpeg");
 
         var session = await service.BeginAsync(Actor, new DirectUpload(
-            "convert", "convert", "image.jpg", Declaration(original, "image/jpeg")));
+            "convert",
+            "convert",
+            "image.jpg",
+            Declaration(original, "image/jpeg")));
         var target = Assert.Single(session.Targets);
         host.Storage.Stage(TestStorage.Key(target.Url), original, "image/jpeg");
         await CompleteAsync(service, session, target);
@@ -350,7 +385,11 @@ public sealed class ProviderConformanceTests
             fallback[3] = selector;
             using var source = new MemoryStream(fallback);
             var result = await service.UploadAsync(Actor, new StreamUpload(
-                $"fallback{selector}", "file", "image.jpg", source, Declaration(fallback, "image/jpeg")));
+                $"fallback{selector}",
+                "file",
+                "image.jpg",
+                source,
+                Declaration(fallback, "image/jpeg")));
             await AssertPublishedAsync(result.FileId, fallback, "image/jpeg");
         }
 
@@ -386,7 +425,9 @@ public sealed class ProviderConformanceTests
         var retired = TestStorage.Key(await service.GetLinkAsync(Actor, first.FileId, Grace));
         Interlocked.Exchange(ref loss, 1);
         using var replacement = new MemoryStream(Changed);
-        var current = Assert.Single(await service.ReplaceStreamsAsync(Actor, first.FileId,
+        var current = Assert.Single(await service.ReplaceStreamsAsync(
+            Actor,
+            first.FileId,
             new StreamReplacement(Guid.NewGuid(), new(replacement, Declaration(Changed)))));
         Assert.Equal(0, loss);
         Assert.NotEqual(first.RepresentationId, current.RepresentationId);
@@ -410,7 +451,11 @@ public sealed class ProviderConformanceTests
         await provider.InitializeFilePorterAsync();
         await using var scope = provider.CreateAsyncScope();
         var service = Get(scope);
-        var session = await service.BeginAsync(Actor, new DirectUpload("stale", "file", "document.bin", Declaration(Data)));
+        var session = await service.BeginAsync(Actor, new DirectUpload(
+            "stale",
+            "file",
+            "document.bin",
+            Declaration(Data)));
         host.Storage.Stage(TestStorage.Key(Assert.Single(session.Targets).Url), Data);
         var metadata = scope.ServiceProvider.GetRequiredService<IMetadataStore>();
         var stale = await metadata.FindSessionAsync(session.SessionId, CancellationToken.None);
@@ -431,7 +476,12 @@ public sealed class ProviderConformanceTests
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
             await using var publisher = provider.CreateAsyncScope();
             var competing = publisher.ServiceProvider.GetRequiredService<IMetadataStore>();
-            Assert.False(await competing.CommitAsync(null, null, stale, stale with { Canceled = true }, CancellationToken.None));
+            Assert.False(await competing.CommitAsync(
+                null,
+                null,
+                stale,
+                stale with { Canceled = true },
+                CancellationToken.None));
         }
         finally
         {
@@ -443,35 +493,74 @@ public sealed class ProviderConformanceTests
 
     [Theory]
     [MemberData(nameof(Engines))]
+    public async Task Invalid_catalog_payload_uses_the_package_base_exception(string engine)
+    {
+        await using var catalog = new CatalogBackend(engine);
+        await using var provider = new TestHost().Build(catalog);
+        await provider.InitializeFilePorterAsync();
+
+        await using var scope = provider.CreateAsyncScope();
+        var service = Get(scope);
+        var file = await UploadAsync(service, "corrupt-catalog");
+        await catalog.CorruptFilePayloadAsync(file.FileId);
+
+        var error = await Assert.ThrowsAnyAsync<FilePorterException>(() => service.GetAsync(Actor, file.FileId));
+
+        Assert.IsType<FilePorterCatalogException>(error);
+        Assert.Equal(FileError.InvalidCatalogData, error.Code);
+        Assert.IsAssignableFrom<System.Text.Json.JsonException>(error.InnerException);
+    }
+
+    [Theory]
+    [MemberData(nameof(Engines))]
     public async Task Legacy_prefix_is_rejected_before_creating_objects(string engine)
     {
         await using var catalog = new CatalogBackend(engine);
         await catalog.CreateLegacyAsync();
         var before = await catalog.ObjectsAsync();
         await using var provider = new TestHost().Build(catalog);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => provider.InitializeFilePorterAsync());
+        var error = await Assert.ThrowsAnyAsync<FilePorterException>(() => provider.InitializeFilePorterAsync());
+        Assert.IsType<FilePorterCatalogException>(error);
+        Assert.Equal(FileError.LegacyCatalog, error.Code);
         Assert.Equal(before, await catalog.ObjectsAsync());
     }
 
     private static IFileService Get(AsyncServiceScope scope) => scope.ServiceProvider.GetRequiredService<IFileService>();
     private static IHostedService Worker(IServiceProvider host) => host.GetServices<IHostedService>().Single();
-    private static UploadContent Declaration(byte[] bytes, string mediaType = Binary) => new(mediaType, bytes.Length, Digest(bytes));
+    private static UploadContent Declaration(
+        byte[] bytes,
+        string mediaType = Binary) => new(mediaType, bytes.Length, Digest(bytes));
     private static string Digest(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
-    private static async Task<UploadCompletionRes> UploadAsync(IFileService service, string key, byte[]? bytes = null,
+    private static async Task<UploadCompletionRes> UploadAsync(
+        IFileService service,
+        string key,
+        byte[]? bytes = null,
         CancellationToken ct = default)
     {
         using var stream = new NonSeekableStream(bytes ?? Data);
-        return await service.UploadAsync(Actor, new StreamUpload(key, "file", "document.bin", stream, Declaration(bytes ?? Data)), ct);
+        return await service.UploadAsync(
+            Actor,
+            new StreamUpload(
+                key,
+                "file",
+                "document.bin",
+                stream,
+                Declaration(bytes ?? Data)),
+            ct);
     }
 
-    private static async Task<UploadCompletionRes> CompleteAsync(IFileService service, UploadSessionRes session,
-        UploadTargetRes target, string? version = null) =>
+    private static async Task<UploadCompletionRes> CompleteAsync(
+        IFileService service,
+        UploadSessionRes session,
+        UploadTargetRes target,
+        string? version = null) =>
         await service.CompleteAsync(Actor, session.FileId, session.SessionId, target.Id, version);
 
     private static async Task ErrorAsync(FileError expected, Func<Task> operation)
     {
-        var error = await Assert.ThrowsAsync<FileOperationException>(operation);
+        var error = await Assert.ThrowsAnyAsync<FilePorterException>(operation);
+        Assert.IsType<FileOperationException>(error);
         Assert.Equal(expected, error.Code);
     }
 

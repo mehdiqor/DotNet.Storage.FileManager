@@ -1,13 +1,14 @@
 using FilePorter.Application.Contracts.Files;
 using FilePorter.Application.Contracts.Scanning;
 using FilePorter.Application.Contracts.Uploads;
-using FilePorter.Application.Interfaces;
 using FilePorter.Application.Interfaces.Operations;
-using FilePorter.Application.Services;
+using FilePorter.Application.Interfaces;
 using FilePorter.Application.Services.Files;
 using FilePorter.Application.Services.Operations;
 using FilePorter.Application.Services.Scanning;
 using FilePorter.Application.Services.Uploads;
+using FilePorter.Application.Services;
+using FilePorter.Domain.Exceptions;
 using FilePorter.Infrastructure.BackgroundServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -17,12 +18,14 @@ namespace FilePorter.Framework.Extensions;
 
 public static class FilePorterRegistration
 {
-    public static IServiceCollection AddFilePorter(this IServiceCollection services, Action<FilePorterBuilder> configure)
+    public static IServiceCollection AddFilePorter(
+        this IServiceCollection services,
+        Action<FilePorterBuilder> configure)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configure);
+        FilePorterConfigurationException.ThrowIfNull(services);
+        FilePorterConfigurationException.ThrowIfNull(configure);
         if (services.Any(descriptor => descriptor.ServiceType == typeof(FilePorterLogging)))
-            throw new InvalidOperationException("FilePorter is already configured for this service collection.");
+            throw new FilePorterConfigurationException("FilePorter is already configured for this service collection.");
 
         var original = services.ToArray();
         try
@@ -69,15 +72,21 @@ public static class FilePorterRegistration
     }
 
     /// <summary>Installs the compact catalog on an empty prefix or verifies an existing compact installation.</summary>
-    public static async Task InitializeFilePorterAsync(this IServiceProvider provider, CancellationToken cancellationToken = default)
+    public static async Task InitializeFilePorterAsync(
+        this IServiceProvider provider,
+        CancellationToken cancellationToken = default)
     {
+        FilePorterConfigurationException.ThrowIfNull(provider);
         await using var scope = provider.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IMetadataStore>().InitializeAsync(cancellationToken);
+        var metadata = scope.ServiceProvider.GetService<IMetadataStore>()
+            ?? throw new FilePorterConfigurationException("Register FilePorter before initializing the catalog.");
+
+        await metadata.InitializeAsync(cancellationToken);
     }
 
     private static void RequireOne<T>(IServiceCollection services)
     {
         if (services.Count(descriptor => descriptor.ServiceType == typeof(T) && !descriptor.IsKeyedService) != 1)
-            throw new InvalidOperationException($"Register exactly one {typeof(T).Name}.");
+            throw new FilePorterConfigurationException($"Register exactly one {typeof(T).Name}.");
     }
 }

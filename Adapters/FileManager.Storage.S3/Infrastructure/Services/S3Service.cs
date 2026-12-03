@@ -42,20 +42,20 @@ internal sealed class S3Service : IObjectStorage, IDisposable
     internal S3Service(S3Options options, IAmazonS3 client)
     {
         _options = options;
-        _client = client ?? throw new ArgumentNullException(nameof(client));
+        _client = client ?? throw new FilePorterConfigurationException("The S3 factory returned no client.", nameof(client));
     }
 
     internal static void Validate(S3Options options)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(options.BucketName);
-        ArgumentException.ThrowIfNullOrWhiteSpace(options.Region);
+        FilePorterConfigurationException.ThrowIfNullOrWhiteSpace(options.BucketName);
+        FilePorterConfigurationException.ThrowIfNullOrWhiteSpace(options.Region);
         if (string.IsNullOrEmpty(options.AccessKey) != string.IsNullOrEmpty(options.SecretKey))
-            throw new ArgumentException("Supply both S3 credentials or use the AWS credential chain.", nameof(options));
+            throw new FilePorterConfigurationException("Supply both S3 credentials or use the AWS credential chain.", nameof(options));
 
         if (!string.IsNullOrWhiteSpace(options.ServiceUrl) &&
             (!Uri.TryCreate(options.ServiceUrl, UriKind.Absolute, out var endpoint) ||
                 endpoint.Scheme is not ("http" or "https")))
-            throw new ArgumentException("The S3 endpoint must be an absolute HTTP or HTTPS URL.", nameof(options));
+            throw new FilePorterConfigurationException("The S3 endpoint must be an absolute HTTP or HTTPS URL.", nameof(options));
     }
 
     private string Bucket => _options.BucketName;
@@ -63,7 +63,10 @@ internal sealed class S3Service : IObjectStorage, IDisposable
     public string Identity => _options.StoreIdentity ?? $"s3:{Endpoint.TrimEnd('/')}/{Bucket}";
     public bool SupportsPrivateLinks => true;
 
-    public async Task<StoredObject?> StatAsync(string key, CancellationToken cancellationToken = default, string? versionId = null)
+    public async Task<StoredObject?> StatAsync(
+        string key,
+        CancellationToken cancellationToken = default,
+        string? versionId = null)
     {
         try
         {
@@ -81,7 +84,11 @@ internal sealed class S3Service : IObjectStorage, IDisposable
         }
     }
 
-    public async Task PutAsync(string key, Stream content, long length, string mediaType,
+    public async Task PutAsync(
+        string key,
+        Stream content,
+        long length,
+        string mediaType,
         CancellationToken cancellationToken = default)
     {
         var request = new PutObjectRequest
@@ -98,7 +105,10 @@ internal sealed class S3Service : IObjectStorage, IDisposable
         await _client.PutObjectAsync(request, cancellationToken);
     }
 
-    public async Task<StorageRead> OpenAsync(string key, ObjectRange? range = null, StoredObject? expected = null,
+    public async Task<StorageRead> OpenAsync(
+        string key,
+        ObjectRange? range = null,
+        StoredObject? expected = null,
         CancellationToken cancellationToken = default)
     {
         var request = new GetObjectRequest
@@ -122,8 +132,10 @@ internal sealed class S3Service : IObjectStorage, IDisposable
 
         if ((range is { } part && (response.HttpStatusCode != HttpStatusCode.PartialContent ||
                                    response.ContentLength != part.Length ||
-                                   (expected is { } total && !string.Equals(response.ContentRange,
-                                       $"bytes {part.Start}-{part.End}/{total.Length}", StringComparison.Ordinal)))) ||
+                                   (expected is { } total && !string.Equals(
+                                       response.ContentRange,
+                                       $"bytes {part.Start}-{part.End}/{total.Length}",
+                                       StringComparison.Ordinal)))) ||
             (range is null && expected is { } source && response.ContentLength != source.Length))
         {
             response.Dispose();
@@ -156,16 +168,32 @@ internal sealed class S3Service : IObjectStorage, IDisposable
             throw new FileOperationException(FileError.Unavailable);
     }
 
-    public async Task<Uri> SignAsync(string key, ObjectLinkAccess access, DateTimeOffset expiresAt,
-        string? mediaType = null, CancellationToken cancellationToken = default, string? versionId = null) =>
+    public async Task<Uri> SignAsync(
+        string key,
+        ObjectLinkAccess access,
+        DateTimeOffset expiresAt,
+        string? mediaType = null,
+        CancellationToken cancellationToken = default,
+        string? versionId = null) =>
         await SignCoreAsync(key, access, expiresAt, mediaType, null, cancellationToken, versionId);
 
-    public async Task<Uri> SignDownloadAsync(string key, DateTimeOffset expiresAt, string mediaType, string fileName,
-        CancellationToken cancellationToken = default, string? versionId = null) =>
+    public async Task<Uri> SignDownloadAsync(
+        string key,
+        DateTimeOffset expiresAt,
+        string mediaType,
+        string fileName,
+        CancellationToken cancellationToken = default,
+        string? versionId = null) =>
         await SignCoreAsync(key, ObjectLinkAccess.Read, expiresAt, mediaType, fileName, cancellationToken, versionId);
 
-    private async Task<Uri> SignCoreAsync(string key, ObjectLinkAccess access, DateTimeOffset expiresAt,
-        string? mediaType, string? fileName, CancellationToken cancellationToken, string? versionId)
+    private async Task<Uri> SignCoreAsync(
+        string key,
+        ObjectLinkAccess access,
+        DateTimeOffset expiresAt,
+        string? mediaType,
+        string? fileName,
+        CancellationToken cancellationToken,
+        string? versionId)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var now = DateTimeOffset.UtcNow;

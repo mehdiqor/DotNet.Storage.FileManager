@@ -5,6 +5,7 @@ using System.Text;
 using FileManager.Processing.ClamAv.Application.Contracts;
 using FilePorter.Application.Contracts;
 using FilePorter.Application.Interfaces;
+using FilePorter.Domain.Exceptions;
 
 namespace FileManager.Processing.ClamAv.Infrastructure.Services;
 
@@ -13,9 +14,13 @@ internal sealed class ClamAvScanningService(ClamAvOptions options) : IVirusScann
 {
     private readonly ClamAvOptions _options = options;
 
-    public async Task<ScanResult> ScanAsync(Stream content, string fileName, CancellationToken cancellationToken = default)
+    public async Task<ScanResult> ScanAsync(
+        Stream content,
+        string fileName,
+        CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(content);
+        if (content is null)
+            throw new FileOperationException(FileError.InvalidRequest);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(_options.ScanTimeoutSeconds));
         var buffer = ArrayPool<byte>.Shared.Rent(32 * 1024);

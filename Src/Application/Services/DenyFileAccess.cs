@@ -5,6 +5,8 @@ namespace FilePorter.Application.Services;
 
 internal sealed class DenyFileAccess : IFileAccessPolicy
 {
-    public Task<bool> IsAllowedAsync(FileAuthorizationRequest request, CancellationToken cancellationToken = default) =>
+    public Task<bool> IsAllowedAsync(
+        FileAuthorizationRequest request,
+        CancellationToken cancellationToken = default) =>
         Task.FromResult(false);
 }

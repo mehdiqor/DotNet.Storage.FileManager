@@ -2,9 +2,10 @@ using FilePorter.Application.Contracts.Files;
 using FilePorter.Application.Contracts.Operations;
 using FilePorter.Application.Contracts.Scanning;
 using FilePorter.Application.Contracts.Uploads;
-using FilePorter.Application.Interfaces;
 using FilePorter.Application.Interfaces.Operations;
+using FilePorter.Application.Interfaces;
 using FilePorter.Application.Services.Operations;
+using FilePorter.Domain.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FilePorter.Framework.Extensions;
@@ -24,13 +25,13 @@ public sealed class FilePorterBuilder
 
     public FilePorterBuilder ConfigureUploads(Action<FileUploadOptions> configure)
     {
-        ArgumentNullException.ThrowIfNull(configure);
+        FilePorterConfigurationException.ThrowIfNull(configure);
         var options = new FileUploadOptions();
         configure(options);
         if (options.SessionLifetime <= TimeSpan.Zero || options.SessionLifetime > TimeSpan.FromDays(7) ||
             options.SpoolQuotaBytes <= 0 || string.IsNullOrWhiteSpace(options.SpoolDirectory) ||
             options.Purposes.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Value.MaximumBytes <= 0 || pair.Value.MediaTypes.Count == 0))
-            throw new ArgumentException("Supply valid upload policies, spool settings and a session lifetime of at most seven days.", nameof(configure));
+            throw new FilePorterConfigurationException("Supply valid upload policies, spool settings and a session lifetime of at most seven days.", nameof(configure));
 
         Services.AddSingleton(options);
         return this;
@@ -38,14 +39,14 @@ public sealed class FilePorterBuilder
 
     public FilePorterBuilder ConfigureLifecycle(Action<FileLifecycleOptions> configure)
     {
-        ArgumentNullException.ThrowIfNull(configure);
+        FilePorterConfigurationException.ThrowIfNull(configure);
         var options = new FileLifecycleOptions();
         configure(options);
         if (options.MaximumDownloadLinkLifetime <= TimeSpan.Zero ||
             options.MaximumDownloadLinkLifetime > TimeSpan.FromDays(7) ||
             options.CleanupGracePeriod < options.MaximumDownloadLinkLifetime || options.CleanupGracePeriod > TimeSpan.FromDays(7) ||
             options.CleanupLease <= TimeSpan.Zero || options.CleanupLease > TimeSpan.FromHours(1))
-            throw new ArgumentException("Supply a bounded cleanup lease and a grace period that covers signed downloads.", nameof(configure));
+            throw new FilePorterConfigurationException("Supply a bounded cleanup lease and a grace period that covers signed downloads.", nameof(configure));
 
         Services.AddSingleton(options);
         return this;
@@ -71,11 +72,11 @@ public sealed class FilePorterBuilder
 
     public FilePorterBuilder EnableScanning(FileScanningOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentException.ThrowIfNullOrWhiteSpace(options.Policy);
+        FilePorterConfigurationException.ThrowIfNull(options);
+        FilePorterConfigurationException.ThrowIfNullOrWhiteSpace(options.Policy);
         if (options.Interval <= TimeSpan.Zero || options.LeaseDuration <= TimeSpan.Zero ||
             options.Interval > TimeSpan.FromDays(1) || options.LeaseDuration > TimeSpan.FromHours(1))
-            throw new ArgumentException("Supply a valid scan interval and lease.", nameof(options));
+            throw new FilePorterConfigurationException("Supply a valid scan interval and lease.", nameof(options));
 
         Services.AddSingleton(options);
         return this;
@@ -89,12 +90,12 @@ public sealed class FilePorterBuilder
 
     public FilePorterBuilder ConfigureMediaOptimization(MediaOptimizationOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
+        FilePorterConfigurationException.ThrowIfNull(options);
         if (options.MaximumInputBytes <= 0 || options.ConcurrentJobs <= 0 || !double.IsFinite(options.MinimumSavings) ||
             options.MinimumSavings is < 0 or >= 1 ||
             (options.JobTimeout is { } timeout && (timeout <= TimeSpan.Zero || timeout > TimeSpan.FromHours(1))) ||
             options.Conversions?.GroupBy(rule => (rule.Purpose, rule.SourceMediaType)).Any(group => group.Count() > 1) == true)
-            throw new ArgumentException("Supply valid optimizer limits and at most one conversion per purpose and source type.", nameof(options));
+            throw new FilePorterConfigurationException("Supply valid optimizer limits and at most one conversion per purpose and source type.", nameof(options));
 
         Services.AddSingleton(_ => new OptimizationLimits(options));
         return this;
@@ -102,7 +103,7 @@ public sealed class FilePorterBuilder
 
     public FilePorterBuilder AddMediaOptimizer<T>(string mediaType) where T : class, IMediaOptimizer
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(mediaType);
+        FilePorterConfigurationException.ThrowIfNullOrWhiteSpace(mediaType);
         Services.AddKeyedScoped<IMediaOptimizer, T>(mediaType);
         return this;
     }

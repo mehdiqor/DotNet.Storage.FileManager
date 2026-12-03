@@ -28,19 +28,28 @@ internal sealed class SeaweedFsService : IObjectStorage, IDisposable
     public string Identity { get; }
     public bool SupportsPrivateLinks => false;
 
-    public async Task<StoredObject?> StatAsync(string key, CancellationToken cancellationToken = default, string? versionId = null)
+    public async Task<StoredObject?> StatAsync(
+        string key,
+        CancellationToken cancellationToken = default,
+        string? versionId = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Head, PathFor(key));
-        using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        using var response = await _client.SendAsync(
+            request,
+            HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
 
         response.EnsureSuccessStatusCode();
-        return new StoredObject(response.Content.Headers.ContentLength ?? throw new FileOperationException(FileError.Unavailable),
-            response.Headers.ETag?.ToString(), MediaType: response.Content.Headers.ContentType?.MediaType);
+        return new StoredObject(
+            response.Content.Headers.ContentLength ?? throw new FileOperationException(FileError.Unavailable),
+            response.Headers.ETag?.ToString(),
+            MediaType: response.Content.Headers.ContentType?.MediaType);
     }
 
-    public async Task PutAsync(string key,
+    public async Task PutAsync(
+        string key,
         Stream content,
         long length,
         string mediaType,
@@ -54,7 +63,8 @@ internal sealed class SeaweedFsService : IObjectStorage, IDisposable
         response.EnsureSuccessStatusCode();
     }
 
-    public async Task<StorageRead> OpenAsync(string key,
+    public async Task<StorageRead> OpenAsync(
+        string key,
         ObjectRange? range = null,
         StoredObject? expected = null,
         CancellationToken cancellationToken = default)
@@ -96,7 +106,8 @@ internal sealed class SeaweedFsService : IObjectStorage, IDisposable
             response.EnsureSuccessStatusCode();
     }
 
-    public async Task<Uri> SignAsync(string key,
+    public async Task<Uri> SignAsync(
+        string key,
         ObjectLinkAccess access,
         DateTimeOffset expiresAt,
         string? mediaType = null,
@@ -114,7 +125,7 @@ internal sealed class SeaweedFsService : IObjectStorage, IDisposable
     {
         var segments = key.Split('/');
         if (segments.Any(segment => segment is "." or ".." || segment.Contains('\\')))
-            throw new ArgumentException("Object keys cannot traverse the bucket path.", nameof(key));
+            throw new FileOperationException(FileError.InvalidRequest);
 
         return new Uri(_address, _root + string.Join('/', segments.Select(Uri.EscapeDataString))).AbsoluteUri;
     }

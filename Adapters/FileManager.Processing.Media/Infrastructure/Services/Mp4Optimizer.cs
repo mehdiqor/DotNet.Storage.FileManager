@@ -6,7 +6,12 @@ namespace FileManager.Processing.Media.Infrastructure.Services;
 internal sealed class Mp4Optimizer(NativeMediaOptions options)
     : NativeMediaOptimizer(options, "video/mp4", "mp4", "video/mp4", "mp4")
 {
-    protected override async Task<bool> CreateCandidateAsync(string source, string destination, string directory, long length, CancellationToken ct)
+    protected override async Task<bool> CreateCandidateAsync(
+        string source,
+        string destination,
+        string directory,
+        long length,
+        CancellationToken ct)
     {
         var original = await ProbeAsync(source, directory, ct);
         if (original is null)

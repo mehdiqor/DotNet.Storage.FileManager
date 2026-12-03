@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using FilePorter.Domain.Exceptions;
 
 namespace FileManager.Persistence.Relational.Infrastructure.Data;
 
@@ -15,14 +16,14 @@ internal sealed partial class RelationalSettings
 
     internal static RelationalSettings Create(RelationalDialect dialect, RelationalMetadataOptions? options)
     {
-        ArgumentNullException.ThrowIfNull(dialect);
+        FilePorterConfigurationException.ThrowIfNull(dialect);
         options ??= new RelationalMetadataOptions();
 
-        if (!Identifier().IsMatch(options.TablePrefix))
-            throw new ArgumentException("The table prefix must be a lowercase SQL identifier up to 24 characters.", nameof(options));
+        if (options.TablePrefix is null || !Identifier().IsMatch(options.TablePrefix))
+            throw new FilePorterConfigurationException("The table prefix must be a lowercase SQL identifier up to 24 characters.", nameof(options));
 
         if (options.Schema is { } schema && (!dialect.SupportsSchemas || !Identifier().IsMatch(schema)))
-            throw new ArgumentException("The schema must be a supported lowercase SQL identifier up to 24 characters.", nameof(options));
+            throw new FilePorterConfigurationException("The schema must be a supported lowercase SQL identifier up to 24 characters.", nameof(options));
 
         return new RelationalSettings(dialect, options with { Schema = options.Schema ?? dialect.DefaultSchema });
     }

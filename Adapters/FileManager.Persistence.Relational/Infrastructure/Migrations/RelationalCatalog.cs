@@ -1,4 +1,5 @@
 using System.Data.Common;
+using FilePorter.Domain.Exceptions;
 using static FileManager.Persistence.Relational.Infrastructure.Data.RelationalCommands;
 
 namespace FileManager.Persistence.Relational.Infrastructure.Migrations;
@@ -22,7 +23,7 @@ internal sealed class RelationalCatalog(Data.RelationalSettings settings)
         if (legacy.Any(name => names.Contains($"{prefix}_{name}")) ||
             (names.Contains($"{prefix}_files") || names.Contains($"{prefix}_upload_sessions")) &&
             !names.Contains($"{prefix}_schema_migrations"))
-            throw new InvalidOperationException("The selected prefix contains a legacy or unrecognized FilePorter catalog.");
+            throw new FilePorterCatalogException(FileError.LegacyCatalog);
 
         var id = dialect.KeyType(32);
         var hash = dialect.KeyType(64);
@@ -41,7 +42,7 @@ internal sealed class RelationalCatalog(Data.RelationalSettings settings)
         {
             var version = await command.ExecuteScalarAsync(ct);
             if (version is not DBNull and not null && Convert.ToInt32(version) != 1)
-                throw new InvalidOperationException("The FilePorter catalog version is unsupported.");
+                throw new FilePorterCatalogException(FileError.UnsupportedCatalogVersion);
         }
 
         await ExecuteAsync(connection, null, ct, dialect.CreateTable(files, $"""

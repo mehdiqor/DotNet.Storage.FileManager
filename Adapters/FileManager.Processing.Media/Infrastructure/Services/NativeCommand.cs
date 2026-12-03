@@ -7,8 +7,12 @@ namespace FileManager.Processing.Media.Infrastructure.Services;
 
 internal static class NativeCommand
 {
-    internal static async Task<string?> RunAsync(string binary, IReadOnlyList<string> arguments, string directory,
-        NativeMediaOptions options, CancellationToken ct)
+    internal static async Task<string?> RunAsync(
+        string binary,
+        IReadOnlyList<string> arguments,
+        string directory,
+        NativeMediaOptions options,
+        CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(options.ProcessTimeout ?? TimeSpan.FromSeconds(45));

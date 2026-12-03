@@ -10,9 +10,14 @@ internal sealed class UploadSpool(FileUploadOptions options)
     private long _reserved;
 
     internal async Task<VerifiedUpload> VerifyAsync(
-        Stream source, UploadContent expected, UploadPurpose purpose, CancellationToken ct)
+        Stream source,
+        UploadContent expected,
+        UploadPurpose purpose,
+        CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(source);
+        if (source is null)
+            throw new FileOperationException(FileError.InvalidUpload);
+
         ct.ThrowIfCancellationRequested();
         Directory.CreateDirectory(options.SpoolDirectory);
         var path = Path.Combine(options.SpoolDirectory, $"filemanager-{Guid.NewGuid():N}.tmp");

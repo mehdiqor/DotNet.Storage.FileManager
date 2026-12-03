@@ -47,14 +47,26 @@ internal sealed class CatalogBackend : IAsyncDisposable
         var options = new RelationalMetadataOptions(_prefix);
         switch (_engine)
         {
-            case "Sqlite": builder.UseSqlite(_connection, options); break;
-            case "SqlServer": builder.UseSqlServer(_connection, options); break;
-            case "PostgreSql": builder.UsePostgreSql(_connection, options); break;
-            case "MySql": builder.UseMySql(_connection, options); break;
-            case "MongoDb":
-                builder.UseMongoDb(_mongo ?? throw new InvalidOperationException(), _prefix, new MongoDbMetadataOptions(_prefix));
+            case "Sqlite":
+                builder.UseSqlite(_connection, options);
                 break;
-            default: throw new InvalidOperationException(_engine);
+            case "SqlServer":
+                builder.UseSqlServer(_connection, options);
+                break;
+            case "PostgreSql":
+                builder.UsePostgreSql(_connection, options);
+                break;
+            case "MySql":
+                builder.UseMySql(_connection, options);
+                break;
+            case "MongoDb":
+                builder.UseMongoDb(
+                    _mongo ?? throw new InvalidOperationException(),
+                    _prefix,
+                    new MongoDbMetadataOptions(_prefix));
+                break;
+            default:
+                throw new InvalidOperationException(_engine);
         }
     }
 
@@ -94,6 +106,20 @@ internal sealed class CatalogBackend : IAsyncDisposable
 
         await SqlAsync($"CREATE TABLE {_prefix}_migrations (version INT NOT NULL PRIMARY KEY)");
         await SqlAsync($"INSERT INTO {_prefix}_migrations (version) VALUES (6)");
+    }
+
+    internal async Task CorruptFilePayloadAsync(Guid id)
+    {
+        if (_mongo is not null)
+        {
+            var files = Mongo.GetCollection<BsonDocument>($"{_prefix}_files");
+            await files.UpdateOneAsync(
+                new BsonDocument("_id", id.ToString("N")),
+                Builders<BsonDocument>.Update.Set("payload", "{"));
+            return;
+        }
+
+        await SqlAsync($"UPDATE {_prefix}_files SET payload = '{{' WHERE id = '{id:N}'");
     }
 
     public async ValueTask DisposeAsync()

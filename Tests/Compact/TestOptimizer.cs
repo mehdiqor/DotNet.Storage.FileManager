@@ -11,7 +11,9 @@ public sealed class TestOptimizer : IMediaOptimizer
     public async Task<Stream?> OptimizeAsync(MediaOptimizationInput input, CancellationToken cancellationToken) =>
         (await ProcessAsync(input, cancellationToken))?.Content;
 
-    public async Task<MediaOptimizationResult?> ProcessAsync(MediaOptimizationInput input, CancellationToken cancellationToken = default)
+    public async Task<MediaOptimizationResult?> ProcessAsync(
+        MediaOptimizationInput input,
+        CancellationToken cancellationToken = default)
     {
         var header = new byte[4];
         await input.Content.ReadExactlyAsync(header, cancellationToken);

@@ -9,8 +9,14 @@ using FilePorter.Framework.Extensions;
 
 namespace FilePorter.Application.Services.Scanning;
 
-internal sealed class ScanRecovery(IMetadataStore metadata, IObjectStorage storage, ScanCoordinator scanner,
-    VerifiedObjectTransfer transfer, FileScanningOptions options, TimeProvider clock, FilePorterLog<ScanRecovery> log)
+internal sealed class ScanRecovery(
+    IMetadataStore metadata,
+    IObjectStorage storage,
+    ScanCoordinator scanner,
+    VerifiedObjectTransfer transfer,
+    FileScanningOptions options,
+    TimeProvider clock,
+    FilePorterLog<ScanRecovery> log)
 {
     internal async Task RunAsync(CancellationToken ct)
     {
@@ -67,7 +73,10 @@ internal sealed class ScanRecovery(IMetadataStore metadata, IObjectStorage stora
         }
     }
 
-    private async Task<BlobScan?> ReadAndScanAsync(CatalogFile file, Representation representation, CancellationToken ct)
+    private async Task<BlobScan?> ReadAndScanAsync(
+        CatalogFile file,
+        Representation representation,
+        CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(options.LeaseDuration);
@@ -76,7 +85,11 @@ internal sealed class ScanRecovery(IMetadataStore metadata, IObjectStorage stora
             if (storage.Identity != representation.Store)
                 return Unavailable();
 
-            await using var exact = await transfer.ReadAsync(storage, representation, representation.Object.Length, limit.Token);
+            await using var exact = await transfer.ReadAsync(
+                storage,
+                representation,
+                representation.Object.Length,
+                limit.Token);
             return await scanner.ScanAsync(exact.Stream, representation.Name ?? file.Name, limit.Token);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)

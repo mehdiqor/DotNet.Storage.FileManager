@@ -6,10 +6,7 @@ namespace FilePorter.Application.Interfaces;
 public interface IVirusScanningService
 {
     /// <summary>Read through the complete input before returning an authoritative verdict.</summary>
-    Task<ScanResult> ScanAsync(
-        Stream content,
-        string fileName,
-        CancellationToken cancellationToken = default);
+    Task<ScanResult> ScanAsync(Stream content, string fileName, CancellationToken cancellationToken = default);
 
     Task<bool> HealthAsync(
         CancellationToken cancellationToken = default);

@@ -21,8 +21,12 @@ internal sealed class TestHost
     internal readonly CaptureLogger Logs = new();
     internal readonly TestScanner Scanner = new();
 
-    internal ServiceProvider Build(CatalogBackend backend, bool scan = false, bool logging = false,
-        MediaOptimizationOptions? optimization = null, Action<IServiceCollection>? decorate = null)
+    internal ServiceProvider Build(
+        CatalogBackend backend,
+        bool scan = false,
+        bool logging = false,
+        MediaOptimizationOptions? optimization = null,
+        Action<IServiceCollection>? decorate = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton<IObjectStorage>(Storage);
@@ -52,12 +56,18 @@ internal sealed class TestHost
                 options.ConfigureMediaOptimization(optimization).AddMediaOptimizer<TestOptimizer>("image/jpeg");
         });
         decorate?.Invoke(services);
-        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        return services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true
+        });
     }
 
     public sealed class TestPolicy : IFileAccessPolicy
     {
-        public async Task<bool> IsAllowedAsync(FileAuthorizationRequest request, CancellationToken cancellationToken = default) =>
+        public async Task<bool> IsAllowedAsync(
+            FileAuthorizationRequest request,
+            CancellationToken cancellationToken = default) =>
             await Task.FromResult(request.Actor.Subject != "denied");
     }
 
@@ -72,7 +82,10 @@ internal sealed class TestHost
     {
         internal Func<Stream, CancellationToken, Task<ScanResult>> Scan { get; set; } =
             (_, _) => Task.FromResult(new ScanResult(ScanVerdict.Unscanned));
-        public async Task<ScanResult> ScanAsync(Stream content, string fileName, CancellationToken cancellationToken = default) =>
+        public async Task<ScanResult> ScanAsync(
+            Stream content,
+            string fileName,
+            CancellationToken cancellationToken = default) =>
             await Scan(content, cancellationToken);
         public async Task<bool> HealthAsync(CancellationToken cancellationToken = default) => await Task.FromResult(true);
     }
@@ -84,7 +97,12 @@ internal sealed class TestHost
         public void Dispose() { }
         public IDisposable? BeginScope<T>(T state) where T : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => true;
-        public void Log<T>(LogLevel logLevel, EventId eventId, T state, Exception? exception, Func<T, Exception?, string> formatter) =>
+        public void Log<T>(
+            LogLevel logLevel,
+            EventId eventId,
+            T state,
+            Exception? exception,
+            Func<T, Exception?, string> formatter) =>
             Entries.Enqueue(formatter(state, exception));
     }
 }

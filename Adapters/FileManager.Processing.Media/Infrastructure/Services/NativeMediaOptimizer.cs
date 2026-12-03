@@ -5,13 +5,21 @@ using FilePorter.Application.Interfaces.Operations;
 
 namespace FileManager.Processing.Media.Infrastructure.Services;
 
-internal abstract class NativeMediaOptimizer(NativeMediaOptions options, string inputType, string inputExtension,
-    string outputType, string outputExtension) : IMediaOptimizer
+internal abstract class NativeMediaOptimizer(
+    NativeMediaOptions options,
+    string inputType,
+    string inputExtension,
+    string outputType,
+    string outputExtension) : IMediaOptimizer
 {
     protected NativeMediaOptions Options { get; } = options;
 
-    protected abstract Task<bool> CreateCandidateAsync(string source, string destination, string directory,
-        long length, CancellationToken cancellationToken);
+    protected abstract Task<bool> CreateCandidateAsync(
+        string source,
+        string destination,
+        string directory,
+        long length,
+        CancellationToken cancellationToken);
 
     public async Task<Stream?> OptimizeAsync(MediaOptimizationInput input, CancellationToken cancellationToken)
     {
@@ -19,7 +27,9 @@ internal abstract class NativeMediaOptimizer(NativeMediaOptions options, string 
         return result?.Content;
     }
 
-    public async Task<MediaOptimizationResult?> ProcessAsync(MediaOptimizationInput input, CancellationToken cancellationToken)
+    public async Task<MediaOptimizationResult?> ProcessAsync(
+        MediaOptimizationInput input,
+        CancellationToken cancellationToken)
     {
         if (input.MediaType != inputType || input.Length <= 0 || input.Length > Options.DiskBytes / 2 ||
             (inputType != outputType && input.AllowedOutputMediaType != outputType))
@@ -59,8 +69,13 @@ internal abstract class NativeMediaOptimizer(NativeMediaOptions options, string 
             File.Move(candidate, result);
             try
             {
-                return new MediaOptimizationResult(new FileStream(result, FileMode.Open, FileAccess.Read, FileShare.Read,
-                    4096, FileOptions.Asynchronous | FileOptions.DeleteOnClose), outputType);
+                return new MediaOptimizationResult(new FileStream(
+                    result,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.Read,
+                    4096,
+                    FileOptions.Asynchronous | FileOptions.DeleteOnClose), outputType);
             }
             catch
             {

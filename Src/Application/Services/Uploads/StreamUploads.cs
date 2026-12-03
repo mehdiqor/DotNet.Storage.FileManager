@@ -7,27 +7,56 @@ using FilePorter.Domain.Exceptions;
 
 namespace FilePorter.Application.Services.Uploads;
 
-internal sealed class StreamUploads(UploadValidation validation, UploadSpool spool, SessionCatalog sessions,
-    UploadFinalizer finalizer, IMetadataStore metadata)
+internal sealed class StreamUploads(
+    UploadValidation validation,
+    UploadSpool spool,
+    SessionCatalog sessions,
+    UploadFinalizer finalizer,
+    IMetadataStore metadata)
 {
-    internal async Task<IReadOnlyList<UploadCompletionRes>> UploadAsync(FileActor actor, CatalogFile? file,
-        string retryKey, string purpose, string name, string? title, StreamUploadPart? main, StreamUploadPart? thumbnail,
+    internal async Task<IReadOnlyList<UploadCompletionRes>> UploadAsync(
+        FileActor actor,
+        CatalogFile? file,
+        string retryKey,
+        string purpose,
+        string name,
+        string? title,
+        StreamUploadPart? main,
+        StreamUploadPart? thumbnail,
         CancellationToken ct)
     {
         validation.ValidateIntent(retryKey, name, title, main?.Upload, thumbnail?.Upload, purpose);
         var policy = validation.GetPurpose(purpose);
+
         await using var mainBytes = await VerifyAsync(main, policy, ct);
         await using var thumbnailBytes = await VerifyAsync(thumbnail, policy, ct);
         var mainDescription = Describe(main, mainBytes);
         var thumbnailDescription = Describe(thumbnail, thumbnailBytes);
+
         var fingerprint = IntentHash.Compute(new
         {
-            purpose, name, title, Main = mainDescription, Thumbnail = thumbnailDescription,
-            MainDeclaration = main?.Upload, ThumbnailDeclaration = thumbnail?.Upload, Direct = false
+            purpose,
+            name,
+            title,
+            Main = mainDescription,
+            Thumbnail = thumbnailDescription,
+            MainDeclaration = main?.Upload,
+            ThumbnailDeclaration = thumbnail?.Upload,
+            Direct = false
         });
 
-        var session = await sessions.BeginAsync(actor, file, retryKey, purpose, name, title, fingerprint, false,
-            mainDescription, thumbnailDescription, ct);
+        var session = await sessions.BeginAsync(
+            actor,
+            file,
+            retryKey,
+            purpose,
+            name,
+            title,
+            fingerprint,
+            false,
+            mainDescription,
+            thumbnailDescription,
+            ct);
 
         var results = new List<UploadCompletionRes>(2);
         foreach (var target in session.Targets())
@@ -43,7 +72,10 @@ internal sealed class StreamUploads(UploadValidation validation, UploadSpool spo
         return results;
     }
 
-    private async Task<VerifiedUpload?> VerifyAsync(StreamUploadPart? part, UploadPurpose policy, CancellationToken ct) =>
+    private async Task<VerifiedUpload?> VerifyAsync(
+        StreamUploadPart? part,
+        UploadPurpose policy,
+        CancellationToken ct) =>
         part is null ? null : await spool.VerifyAsync(part.Content, part.Upload, policy, ct);
 
     private static UploadContent? Describe(StreamUploadPart? part, VerifiedUpload? verified) =>

@@ -18,10 +18,18 @@ internal sealed class TestStorage : IObjectStorage
     public string Identity => "test-storage";
     public bool SupportsPrivateLinks => true;
 
-    public async Task<StoredObject?> StatAsync(string key, CancellationToken cancellationToken = default, string? versionId = null) =>
+    public async Task<StoredObject?> StatAsync(
+        string key,
+        CancellationToken cancellationToken = default,
+        string? versionId = null) =>
         await Task.FromResult(Find(key, versionId)?.Metadata);
 
-    public async Task PutAsync(string key, Stream content, long length, string mediaType, CancellationToken cancellationToken = default)
+    public async Task PutAsync(
+        string key,
+        Stream content,
+        long length,
+        string mediaType,
+        CancellationToken cancellationToken = default)
     {
         if (BeforePut is { } hook)
             await hook(key, cancellationToken);
@@ -31,7 +39,10 @@ internal sealed class TestStorage : IObjectStorage
         Stage(key, buffer.ToArray(), mediaType);
     }
 
-    public async Task<StorageRead> OpenAsync(string key, ObjectRange? range = null, StoredObject? expected = null,
+    public async Task<StorageRead> OpenAsync(
+        string key,
+        ObjectRange? range = null,
+        StoredObject? expected = null,
         CancellationToken cancellationToken = default)
     {
         var item = Find(key, expected?.VersionId) ?? throw new FileOperationException(FileError.Unavailable);
@@ -55,8 +66,13 @@ internal sealed class TestStorage : IObjectStorage
         await Task.CompletedTask;
     }
 
-    public async Task<Uri> SignAsync(string key, ObjectLinkAccess access, DateTimeOffset expiresAt, string? mediaType = null,
-        CancellationToken cancellationToken = default, string? versionId = null) =>
+    public async Task<Uri> SignAsync(
+        string key,
+        ObjectLinkAccess access,
+        DateTimeOffset expiresAt,
+        string? mediaType = null,
+        CancellationToken cancellationToken = default,
+        string? versionId = null) =>
         await Task.FromResult(new Uri($"https://files.test/{key}"));
 
     internal string Stage(string key, byte[] bytes, string mediaType = "application/octet-stream")

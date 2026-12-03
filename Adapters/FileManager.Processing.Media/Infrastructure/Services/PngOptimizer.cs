@@ -7,24 +7,40 @@ namespace FileManager.Processing.Media.Infrastructure.Services;
 internal sealed class PngOptimizer(NativeMediaOptions options)
     : NativeMediaOptimizer(options, "image/png", "png", "image/png", "png")
 {
-    protected override async Task<bool> CreateCandidateAsync(string source, string destination, string directory, long length, CancellationToken ct)
+    protected override async Task<bool> CreateCandidateAsync(
+        string source,
+        string destination,
+        string directory,
+        long length,
+        CancellationToken ct)
     {
         var header = await PngFingerprintAsync(source, ct);
         if (header is null)
             return false;
 
         var arguments = Limits();
-        var encoded = await NativeCommand.RunAsync(Options.ImageMagick,
+        var encoded = await NativeCommand.RunAsync(
+            Options.ImageMagick,
             [.. arguments, $"PNG:{source}", "-define", "png:exclude-chunk=date,time", "-define", "png:compression-level=9", $"PNG:{destination}"],
-            directory, Options, ct);
+            directory,
+            Options,
+            ct);
         if (encoded is null || !File.Exists(destination) || header != await PngFingerprintAsync(destination, ct))
             return false;
 
         var fields = "%m|%w|%h|%[channels]|%[colorspace]|%#\\n";
-        var before = await NativeCommand.RunAsync(Options.ImageMagick,
-            [.. arguments, $"PNG:{source}", "-format", fields, "info:"], directory, Options, ct);
-        var after = await NativeCommand.RunAsync(Options.ImageMagick,
-            [.. arguments, $"PNG:{destination}", "-format", fields, "info:"], directory, Options, ct);
+        var before = await NativeCommand.RunAsync(
+            Options.ImageMagick,
+            [.. arguments, $"PNG:{source}", "-format", fields, "info:"],
+            directory,
+            Options,
+            ct);
+        var after = await NativeCommand.RunAsync(
+            Options.ImageMagick,
+            [.. arguments, $"PNG:{destination}", "-format", fields, "info:"],
+            directory,
+            Options,
+            ct);
         return !string.IsNullOrWhiteSpace(before) && before == after;
     }
 

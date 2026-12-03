@@ -2,6 +2,7 @@ using Amazon.S3;
 using FileManager.Storage.MinIo.Application.Contracts;
 using FileManager.Storage.S3.Application.Contracts;
 using FileManager.Storage.S3.Framework.Extensions;
+using FilePorter.Domain.Exceptions;
 using FilePorter.Framework.Extensions;
 
 namespace FileManager.Storage.MinIo.Framework.Extensions;
@@ -10,10 +11,10 @@ public static class MinIoRegistration
 {
     public static FilePorterBuilder UseMinIo(this FilePorterBuilder builder, MinIoOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentException.ThrowIfNullOrWhiteSpace(options.Endpoint);
-        ArgumentException.ThrowIfNullOrWhiteSpace(options.AccessKey);
-        ArgumentException.ThrowIfNullOrWhiteSpace(options.SecretKey);
+        FilePorterConfigurationException.ThrowIfNull(options);
+        FilePorterConfigurationException.ThrowIfNullOrWhiteSpace(options.Endpoint);
+        FilePorterConfigurationException.ThrowIfNullOrWhiteSpace(options.AccessKey);
+        FilePorterConfigurationException.ThrowIfNullOrWhiteSpace(options.SecretKey);
         var endpoint = options.Endpoint.Contains("://", StringComparison.Ordinal)
             ? options.Endpoint
             : $"{(options.UseSsl ? "https" : "http")}://{options.Endpoint}";
@@ -29,7 +30,10 @@ public static class MinIoRegistration
         });
     }
 
-    public static FilePorterBuilder UseMinIo(this FilePorterBuilder builder, IAmazonS3 client,
-        string bucketName, string? storeIdentity = null) =>
+    public static FilePorterBuilder UseMinIo(
+        this FilePorterBuilder builder,
+        IAmazonS3 client,
+        string bucketName,
+        string? storeIdentity = null) =>
         builder.UseS3(client, bucketName, storeIdentity);
 }

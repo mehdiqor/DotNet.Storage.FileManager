@@ -8,10 +8,13 @@ using FilePorter.Application.Interfaces;
 using FilePorter.Domain.Entities;
 using FilePorter.Domain.Enums;
 using static FileManager.Persistence.Relational.Infrastructure.Data.RelationalCommands;
+using FilePorter.Domain.Exceptions;
 
 namespace FileManager.Persistence.Relational.Infrastructure.Repositories;
 
-internal sealed class RelationalMetadataStore(Data.RelationalSettings settings, Func<DbConnection> connectionFactory,
+internal sealed class RelationalMetadataStore(
+    Data.RelationalSettings settings,
+    Func<DbConnection> connectionFactory,
     bool ownsConnection) : IMetadataStore
 {
     private string Files => settings.Table("files");
@@ -39,40 +42,65 @@ internal sealed class RelationalMetadataStore(Data.RelationalSettings settings, 
     }
 
     public async Task<CatalogFile?> FindFileAsync(Guid id, CancellationToken cancellationToken) =>
-        (await ReadAsync<CatalogFile>($"SELECT payload FROM {Files} WHERE id = @id", cancellationToken, ("id", Key(id)))).SingleOrDefault();
+        (await ReadAsync<CatalogFile>(
+            $"SELECT payload FROM {Files} WHERE id = @id",
+            cancellationToken,
+            ("id", Key(id)))).SingleOrDefault();
 
     public async Task<UploadSession?> FindSessionAsync(Guid id, CancellationToken cancellationToken) =>
-        (await ReadAsync<UploadSession>($"SELECT payload FROM {Sessions} WHERE id = @id", cancellationToken, ("id", Key(id)))).SingleOrDefault();
+        (await ReadAsync<UploadSession>(
+            $"SELECT payload FROM {Sessions} WHERE id = @id",
+            cancellationToken,
+            ("id", Key(id)))).SingleOrDefault();
 
     public async Task<UploadSession?> FindUploadAsync(string identity, CancellationToken cancellationToken) =>
-        (await ReadAsync<UploadSession>($"SELECT payload FROM {Sessions} WHERE identity_key = @identity", cancellationToken,
+        (await ReadAsync<UploadSession>(
+            $"SELECT payload FROM {Sessions} WHERE identity_key = @identity",
+            cancellationToken,
             ("identity", identity))).SingleOrDefault();
 
-    public async Task<IReadOnlyList<CatalogFile>> ListAsync(string scope, Guid? after, int limit, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<CatalogFile>> ListAsync(
+        string scope,
+        Guid? after,
+        int limit,
+        CancellationToken cancellationToken) =>
         await ReadAsync<CatalogFile>(settings.Dialect.Limit(
             $"SELECT payload FROM {Files} WHERE owner_key = @owner AND state = @state AND id > @after ORDER BY id"),
             cancellationToken, ("owner", Scope(scope)), ("state", (int)FileLifecycle.Available),
             ("after", after is { } id ? Key(id) : ""), ("limit", limit));
 
-    public async Task<IReadOnlyList<CatalogFile>> DueScansAsync(DateTimeOffset now, int limit, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<CatalogFile>> DueScansAsync(
+        DateTimeOffset now,
+        int limit,
+        CancellationToken cancellationToken) =>
         await ReadAsync<CatalogFile>(settings.Dialect.Limit(
             $"SELECT payload FROM {Files} WHERE state = @state AND scan_due <= @now ORDER BY scan_due, id"),
             cancellationToken, ("state", (int)FileLifecycle.Available), ("now", now.UtcTicks), ("limit", limit));
 
-    public async Task<IReadOnlyList<CatalogFile>> DueDeletionsAsync(string scope, DateTimeOffset now, int limit,
+    public async Task<IReadOnlyList<CatalogFile>> DueDeletionsAsync(
+        string scope,
+        DateTimeOffset now,
+        int limit,
         CancellationToken cancellationToken) =>
         await ReadAsync<CatalogFile>(settings.Dialect.Limit(
             $"SELECT payload FROM {Files} WHERE owner_key = @owner AND delete_due <= @now ORDER BY delete_due, id"),
             cancellationToken, ("owner", Scope(scope)), ("now", now.UtcTicks), ("limit", limit));
 
-    public async Task<IReadOnlyList<UploadSession>> DueSessionsAsync(string scope, DateTimeOffset now, int limit,
+    public async Task<IReadOnlyList<UploadSession>> DueSessionsAsync(
+        string scope,
+        DateTimeOffset now,
+        int limit,
         CancellationToken cancellationToken) =>
         await ReadAsync<UploadSession>(settings.Dialect.Limit(
             $"SELECT payload FROM {Sessions} WHERE owner_key = @owner AND cleanup_due <= @now ORDER BY cleanup_due, id"),
             cancellationToken, ("owner", Scope(scope)), ("now", now.UtcTicks), ("limit", limit));
 
-    public async Task<bool> CommitAsync(CatalogFile? originalFile, CatalogFile? file, UploadSession? originalSession,
-        UploadSession? session, CancellationToken cancellationToken)
+    public async Task<bool> CommitAsync(
+        CatalogFile? originalFile,
+        CatalogFile? file,
+        UploadSession? originalSession,
+        UploadSession? session,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -97,7 +125,11 @@ internal sealed class RelationalMetadataStore(Data.RelationalSettings settings, 
         }
     }
 
-    private async Task<bool> WriteFileAsync(DbConnection connection, DbTransaction tx, CatalogFile? original, CatalogFile? next,
+    private async Task<bool> WriteFileAsync(
+        DbConnection connection,
+        DbTransaction tx,
+        CatalogFile? original,
+        CatalogFile? next,
         CancellationToken ct)
     {
         if (next is null)
@@ -106,37 +138,91 @@ internal sealed class RelationalMetadataStore(Data.RelationalSettings settings, 
         var snapshot = next with { Revision = original is null ? 0 : checked(original.Revision + 1) };
         var scanDue = Min(next.Main?.ScanDue, next.Thumbnail?.ScanDue);
         var sql = original is null
-            ? $"INSERT INTO {Files} (id, revision, owner_key, state, scan_due, delete_due, payload) VALUES (@id, @rev, @owner, @state, @scan, @delete, @payload)"
-            : $"UPDATE {Files} SET revision = @rev, state = @state, scan_due = @scan, delete_due = @delete, payload = @payload WHERE id = @id AND revision = @expected";
+            ? $"""
+              INSERT INTO {Files} (id, revision, owner_key, state, scan_due, delete_due, payload)
+              VALUES (@id, @rev, @owner, @state, @scan, @delete, @payload)
+              """
+            : $"""
+              UPDATE {Files}
+              SET revision = @rev, state = @state, scan_due = @scan, delete_due = @delete, payload = @payload
+              WHERE id = @id AND revision = @expected
+              """;
 
-        return await ExecuteAsync(connection, tx, ct, sql, ("id", Key(next.Id)), ("rev", snapshot.Revision),
-            ("owner", Scope(next.OwnerScope)), ("state", (int)next.State), ("scan", Ticks(scanDue)),
-            ("delete", Ticks(next.DeleteAfter)), ("payload", JsonSerializer.Serialize(snapshot)),
+        return await ExecuteAsync(
+            connection,
+            tx,
+            ct,
+            sql,
+            ("id", Key(next.Id)),
+            ("rev", snapshot.Revision),
+            ("owner", Scope(next.OwnerScope)),
+            ("state", (int)next.State),
+            ("scan", Ticks(scanDue)),
+            ("delete", Ticks(next.DeleteAfter)),
+            ("payload", JsonSerializer.Serialize(snapshot)),
             ("expected", original?.Revision ?? 0)) == 1;
     }
 
-    private async Task<bool> WriteSessionAsync(DbConnection connection, DbTransaction tx, UploadSession? original, UploadSession? next,
+    private async Task<bool> WriteSessionAsync(
+        DbConnection connection,
+        DbTransaction tx,
+        UploadSession? original,
+        UploadSession? next,
         CancellationToken ct)
     {
         if (next is null)
-            return original is null || await DeleteAsync(connection, tx, Sessions, original.Id, original.Revision, ct);
+            return original is null || await DeleteAsync(
+                connection,
+                tx,
+                Sessions,
+                original.Id,
+                original.Revision,
+                ct);
 
         var snapshot = next with { Revision = original is null ? 0 : checked(original.Revision + 1) };
         var sql = original is null
-            ? $"INSERT INTO {Sessions} (id, revision, owner_key, identity_key, cleanup_due, payload) VALUES (@id, @rev, @owner, @identity, @due, @payload)"
-            : $"UPDATE {Sessions} SET revision = @rev, cleanup_due = @due, payload = @payload WHERE id = @id AND revision = @expected";
+            ? $"""
+              INSERT INTO {Sessions} (id, revision, owner_key, identity_key, cleanup_due, payload)
+              VALUES (@id, @rev, @owner, @identity, @due, @payload)
+              """
+            : $"""
+              UPDATE {Sessions}
+              SET revision = @rev, cleanup_due = @due, payload = @payload
+              WHERE id = @id AND revision = @expected
+              """;
 
-        return await ExecuteAsync(connection, tx, ct, sql, ("id", Key(next.Id)), ("rev", snapshot.Revision),
-            ("owner", Scope(next.OwnerScope)), ("identity", next.Identity), ("due", next.CleanupAt.UtcTicks),
-            ("payload", JsonSerializer.Serialize(snapshot)), ("expected", original?.Revision ?? 0)) == 1;
+        return await ExecuteAsync(
+            connection,
+            tx,
+            ct,
+            sql,
+            ("id", Key(next.Id)),
+            ("rev", snapshot.Revision),
+            ("owner", Scope(next.OwnerScope)),
+            ("identity", next.Identity),
+            ("due", next.CleanupAt.UtcTicks),
+            ("payload", JsonSerializer.Serialize(snapshot)),
+            ("expected", original?.Revision ?? 0)) == 1;
     }
 
-    private static async Task<bool> DeleteAsync(DbConnection connection, DbTransaction tx, string table, Guid id, long revision,
+    private static async Task<bool> DeleteAsync(
+        DbConnection connection,
+        DbTransaction tx,
+        string table,
+        Guid id,
+        long revision,
         CancellationToken ct) =>
-        await ExecuteAsync(connection, tx, ct, $"DELETE FROM {table} WHERE id = @id AND revision = @rev",
-            ("id", Key(id)), ("rev", revision)) == 1;
+        await ExecuteAsync(
+            connection,
+            tx,
+            ct,
+            $"DELETE FROM {table} WHERE id = @id AND revision = @rev",
+            ("id", Key(id)),
+            ("rev", revision)) == 1;
 
-    private async Task<IReadOnlyList<T>> ReadAsync<T>(string sql, CancellationToken ct,
+    private async Task<IReadOnlyList<T>> ReadAsync<T>(
+        string sql,
+        CancellationToken ct,
         params (string Name, object Value)[] parameters) =>
         await UseAsync<IReadOnlyList<T>>(async connection =>
         {
@@ -144,13 +230,26 @@ internal sealed class RelationalMetadataStore(Data.RelationalSettings settings, 
             await using var reader = await command.ExecuteReaderAsync(ct);
             var results = new List<T>();
             while (await reader.ReadAsync(ct))
-                results.Add(JsonSerializer.Deserialize<T>(reader.GetString(0)) ?? throw new InvalidDataException("Invalid catalog row."));
+            {
+                try
+                {
+                    var row = JsonSerializer.Deserialize<T>(reader.GetString(0))
+                        ?? throw new FilePorterCatalogException(FileError.InvalidCatalogData);
+                    results.Add(row);
+                }
+                catch (JsonException exception)
+                {
+                    throw new FilePorterCatalogException(FileError.InvalidCatalogData, exception);
+                }
+            }
+
             return results;
         }, ct);
 
     private async Task<T> UseAsync<T>(Func<DbConnection, Task<T>> operation, CancellationToken ct)
     {
-        var connection = connectionFactory();
+        var connection = connectionFactory()
+            ?? throw new FilePorterConfigurationException("The metadata factory returned no connection.");
         var openHere = connection.State != ConnectionState.Open;
         try
         {

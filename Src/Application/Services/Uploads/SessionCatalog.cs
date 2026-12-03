@@ -3,16 +3,30 @@ using FilePorter.Application.Contracts.Files;
 using FilePorter.Application.Contracts.Uploads;
 using FilePorter.Application.Interfaces;
 using FilePorter.Domain.Entities;
+using FilePorter.Domain.Enums;
 using FilePorter.Domain.Exceptions;
 using FilePorter.Framework.Extensions;
 
 namespace FilePorter.Application.Services.Uploads;
 
-internal sealed class SessionCatalog(IMetadataStore metadata, IObjectStorage storage, FileUploadOptions options,
-    FileLifecycleOptions lifecycle, TimeProvider clock)
+internal sealed class SessionCatalog(
+    IMetadataStore metadata,
+    IObjectStorage storage,
+    FileUploadOptions options,
+    FileLifecycleOptions lifecycle,
+    TimeProvider clock)
 {
-    internal async Task<UploadSession> BeginAsync(FileActor actor, CatalogFile? existing, string retryKey, string purpose,
-        string name, string? title, string fingerprint, bool direct, UploadContent? main, UploadContent? thumbnail,
+    internal async Task<UploadSession> BeginAsync(
+        FileActor actor,
+        CatalogFile? existing,
+        string retryKey,
+        string purpose,
+        string name,
+        string? title,
+        string fingerprint,
+        bool direct,
+        UploadContent? main,
+        UploadContent? thumbnail,
         CancellationToken ct)
     {
         var identity = IntentHash.Compute(new { actor.OwnerScope, actor.Subject, File = existing?.Id, retryKey });
@@ -22,8 +36,17 @@ internal sealed class SessionCatalog(IMetadataStore metadata, IObjectStorage sto
         var now = clock.GetUtcNow();
         var file = existing ?? CatalogFile.Create(Guid.NewGuid(), actor.OwnerScope, purpose, name, title, now);
         var expires = now + options.SessionLifetime;
-        var session = UploadSession.Create(file, ActorKey(actor), identity, fingerprint, storage.Identity, direct, expires,
-            expires + lifecycle.CleanupLease, main, thumbnail);
+        var session = UploadSession.Create(
+            file,
+            ActorKey(actor),
+            identity,
+            fingerprint,
+            storage.Identity,
+            direct,
+            expires,
+            expires + lifecycle.CleanupLease,
+            main,
+            thumbnail);
 
         if (await metadata.CommitAsync(existing, file.Reserve(session.Id), null, session, ct))
             return session;
@@ -47,21 +70,30 @@ internal sealed class SessionCatalog(IMetadataStore metadata, IObjectStorage sto
     {
         var links = new Dictionary<Guid, Uri>();
         if (session.Direct && !session.Canceled && !session.Cleaning && session.ExpiresAt > clock.GetUtcNow() &&
-            file.State is not (Domain.Enums.FileLifecycle.Deleting or Domain.Enums.FileLifecycle.Deleted) &&
+            file.State is not (FileLifecycle.Deleting or FileLifecycle.Deleted) &&
             session.Store == storage.Identity)
         {
             foreach (var target in session.Targets().Where(target => target.Published is null))
-                links.Add(target.Id, await storage.SignAsync(StagingKey(session.Id, target.Id), ObjectLinkAccess.Write,
-                    session.ExpiresAt, target.Content.MediaType, ct));
+            {
+                var key = StagingKey(session.Id, target.Id);
+                var link = await storage.SignAsync(
+                    key,
+                    ObjectLinkAccess.Write,
+                    session.ExpiresAt,
+                    target.Content.MediaType,
+                    ct);
+                links.Add(target.Id, link);
+            }
         }
 
         return session.ToResponse(links);
     }
 
-    private static string ActorKey(FileActor actor) => IntentHash.Compute(actor);
-
     internal static string StagingKey(Guid session, Guid target) => $"staging/{session:N}/{target:N}";
+
     internal static string FinalKey(Guid file, Guid attempt) => $"files/{file:N}/{attempt:N}";
+
+    private static string ActorKey(FileActor actor) => IntentHash.Compute(actor);
 
     private UploadSession DemandReplay(UploadSession session, string fingerprint)
     {

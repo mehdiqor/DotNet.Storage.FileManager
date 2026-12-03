@@ -12,6 +12,7 @@ internal sealed class CatalogCleanup(IMetadataStore metadata, IObjectStorage sto
     {
         var now = clock.GetUtcNow();
         var count = 0;
+
         var sessions = await metadata.DueSessionsAsync(scope, now, limit, ct);
         foreach (var session in sessions)
         {
@@ -65,16 +66,15 @@ internal sealed class CatalogCleanup(IMetadataStore metadata, IObjectStorage sto
             await DeleteAsync(target.Retired, ct);
         }
 
-        var next = file with { SessionCount = file.SessionCount - 1 };
-        if (next.ActiveSession == session.Id)
-        {
-            next = next with { ActiveSession = null };
-            if (next.State == FileLifecycle.Pending)
-                next = next with { State = FileLifecycle.Deleting, DeleteAfter = clock.GetUtcNow() };
-        }
+        var released = file.ReleaseSession(session.Id, clock.GetUtcNow());
+        var next = released with { SessionCount = released.SessionCount - 1 };
 
-        return await metadata.CommitAsync(file, next is { State: FileLifecycle.Deleted, SessionCount: 0 } ? null : next,
-            session, null, ct);
+        return await metadata.CommitAsync(
+            file,
+            next is { State: FileLifecycle.Deleted, SessionCount: 0 } ? null : next,
+            session,
+            null,
+            ct);
     }
 
     private async Task<bool> CleanFileAsync(CatalogFile file, CancellationToken ct)
@@ -84,8 +84,12 @@ internal sealed class CatalogCleanup(IMetadataStore metadata, IObjectStorage sto
 
         var next = file.SessionCount == 0 ? null : file with
         {
-            Main = null, Thumbnail = null, State = FileLifecycle.Deleted, DeleteAfter = null
+            Main = null,
+            Thumbnail = null,
+            State = FileLifecycle.Deleted,
+            DeleteAfter = null
         };
+
         return await metadata.CommitAsync(file, next, null, null, ct);
     }
 

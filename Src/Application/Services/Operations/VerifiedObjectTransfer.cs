@@ -6,24 +6,37 @@ using FilePorter.Application.Interfaces;
 using FilePorter.Application.Services.Uploads;
 using FilePorter.Domain.Entities;
 using FilePorter.Domain.Exceptions;
+using FilePorter.Framework.Extensions;
 
 namespace FilePorter.Application.Services.Operations;
 
 internal sealed class VerifiedObjectTransfer(UploadSpool spool)
 {
-    internal async Task<VerifiedUpload> ReadAsync(IObjectStorage storage, Representation blob, long maximum, CancellationToken ct)
+    internal async Task<VerifiedUpload> ReadAsync(
+        IObjectStorage storage,
+        Representation blob,
+        long maximum,
+        CancellationToken ct)
     {
-        var stored = await storage.StatAsync(blob.Key, ct, blob.Object.VersionId);
-        if (stored is null || stored.Length != blob.Object.Length || (blob.Object.ETag is { } etag && etag != stored.ETag))
-            throw new FileOperationException(FileError.Unavailable);
+        var stored = await storage.StatVerifiedAsync(blob, ct);
 
         await using var opened = await storage.OpenAsync(blob.Key, expected: stored, cancellationToken: ct);
-        return await spool.VerifyAsync(opened.Content, new UploadContent("application/octet-stream", blob.Object.Length, blob.Sha256),
-            new UploadPurpose(maximum, new HashSet<string> { "application/octet-stream" }), ct);
+        return await spool.VerifyAsync(
+            opened.Content,
+            new UploadContent(
+                "application/octet-stream",
+                blob.Object.Length,
+                blob.Sha256),
+            new UploadPurpose(maximum, new HashSet<string> { "application/octet-stream" }),
+            ct);
     }
 
-    internal async Task<StoredObject> WriteAsync(IObjectStorage storage, string key, string type,
-        VerifiedUpload bytes, CancellationToken ct)
+    internal async Task<StoredObject> WriteAsync(
+        IObjectStorage storage,
+        string key,
+        string type,
+        VerifiedUpload bytes,
+        CancellationToken ct)
     {
         var stored = await storage.StatAsync(key, ct);
         if (stored is null)
@@ -35,7 +48,9 @@ internal sealed class VerifiedObjectTransfer(UploadSpool spool)
 
         if (stored is null || stored.Length != bytes.Length ||
             (stored.MediaType is { Length: > 0 } actual && !string.Equals(
-                actual.Split(';', 2)[0].Trim(), type, StringComparison.OrdinalIgnoreCase)))
+                actual.Split(';', 2)[0].Trim(),
+                type,
+                StringComparison.OrdinalIgnoreCase)))
             throw new FileOperationException(FileError.LengthMismatch);
 
         await using var saved = await storage.OpenAsync(key, expected: stored, cancellationToken: ct);

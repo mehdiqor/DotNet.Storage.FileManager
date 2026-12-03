@@ -22,7 +22,14 @@ internal sealed class SqlServerDialect : RelationalDialect
         $"SELECT name FROM sys.tables WHERE schema_id = SCHEMA_ID({(schema is null ? "SCHEMA_NAME()" : $"N'{schema}'")})";
 
     public override string CreateIndex(string table, string name, string columns) =>
-        $"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'{table}') AND name = N'{name}') CREATE INDEX {name} ON {table} ({columns})";
+        $"""
+        IF NOT EXISTS (
+            SELECT 1
+            FROM sys.indexes
+            WHERE object_id = OBJECT_ID(N'{table}') AND name = N'{name}'
+        )
+            CREATE INDEX {name} ON {table} ({columns})
+        """;
 
     public override bool IsUniqueViolation(DbException exception) => exception is SqlException { Number: 2601 or 2627 };
     public override bool IsRetryable(DbException exception) => exception is SqlException { Number: 1205 or 1222 or 3960 or 2714 or 1913 };

@@ -31,9 +31,7 @@ public interface IObjectStorage
         StoredObject? expected = null,
         CancellationToken cancellationToken = default);
 
-    Task DeleteAsync(
-        string key,
-        CancellationToken cancellationToken = default);
+    Task DeleteAsync(string key, CancellationToken cancellationToken = default);
 
     /// <summary>Removes all versions for an exact, SDK-owned key.</summary>
     async Task PurgeAsync(string key, CancellationToken cancellationToken = default) =>
@@ -57,5 +55,9 @@ public interface IObjectStorage
         CancellationToken cancellationToken = default,
         string? versionId = null) =>
         await SignAsync(
-            key, ObjectLinkAccess.Read, expiresAt, cancellationToken: cancellationToken, versionId: versionId);
+            key,
+            ObjectLinkAccess.Read,
+            expiresAt,
+            cancellationToken: cancellationToken,
+            versionId: versionId);
 }

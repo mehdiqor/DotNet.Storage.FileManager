@@ -21,11 +21,28 @@ public sealed record Representation
     public int ScanAttempts { get; init; }
     public Guid? ScanLease { get; init; }
 
-    public static Representation Create(Guid id, string store, string key, string sha256, string mediaType,
-        StoredObject stored, string? name, string? title, BlobScan? scan, DateTimeOffset? scanDue) =>
+    public static Representation Create(
+        Guid id,
+        string store,
+        string key,
+        string sha256,
+        string mediaType,
+        StoredObject stored,
+        string? name,
+        string? title,
+        BlobScan? scan,
+        DateTimeOffset? scanDue) =>
         new()
         {
-            Id = id, Store = store, Key = key, Sha256 = sha256, MediaType = mediaType, Object = stored,
-            Name = name, Title = title, Scan = scan, ScanDue = scanDue
+            Id = id,
+            Store = store,
+            Key = key,
+            Sha256 = sha256,
+            MediaType = mediaType,
+            Object = stored,
+            Name = name,
+            Title = title,
+            Scan = scan,
+            ScanDue = scanDue
         };
 }

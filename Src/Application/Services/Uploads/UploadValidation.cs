@@ -1,23 +1,29 @@
 using FilePorter.Application.Contracts.Uploads;
 using FilePorter.Application.Validators.Uploads;
 using FilePorter.Domain.Exceptions;
+using FilePorter.Framework.Extensions;
 
 namespace FilePorter.Application.Services.Uploads;
 
 internal sealed class UploadValidation(FileUploadOptions options)
 {
     private readonly UploadContentValidator _content = new();
-    private readonly UploadNameValidator _name = new();
     private readonly UploadIntentValidator _intent = new();
 
-    internal void ValidateIntent(string key, string name, string? title, UploadContent? main, UploadContent? thumbnail,
+    internal void ValidateIntent(
+        string key,
+        string name,
+        string? title,
+        UploadContent? main,
+        UploadContent? thumbnail,
         string purpose)
     {
-        Demand(_intent.Validate((key, title, main is not null || thumbnail is not null)));
-        ValidateName(name, title);
+        _intent.Validate((key, name, title, main is not null || thumbnail is not null)).RequireValid();
         var policy = GetPurpose(purpose);
+
         if (main is not null)
             ValidateContent(main, policy);
+
         if (thumbnail is not null)
             ValidateContent(thumbnail, policy);
     }
@@ -30,29 +36,16 @@ internal sealed class UploadValidation(FileUploadOptions options)
         return rule;
     }
 
-    internal void ValidateName(string name, string? title = null)
-    {
-        Demand(_name.Validate(name));
-        if (title is { } value && (value.Length > 512 || value.Any(char.IsControl)))
-            throw new FileOperationException(FileError.InvalidUpload);
-    }
-
     internal void ValidateContent(UploadContent content, UploadPurpose rule)
     {
-        Demand(_content.Validate(content));
-        if (content.Name is { } name)
-            ValidateName(name, content.Title);
-        else if (content.Title is { } title && (title.Length > 512 || title.Any(char.IsControl)))
-            throw new FileOperationException(FileError.InvalidUpload);
-        if (!rule.MediaTypes.Contains(content.MediaType) || (!MediaFormatCatalog.IsKnown(content.MediaType) && !options.CustomSignatures.ContainsKey(content.MediaType)))
+        _content.Validate(content).RequireValid();
+        var mediaType = content.MediaType;
+        var knownFormat = MediaFormatCatalog.IsKnown(mediaType) || options.CustomSignatures.ContainsKey(mediaType);
+
+        if (!rule.MediaTypes.Contains(mediaType) || !knownFormat)
             throw new FileOperationException(FileError.UnsupportedFormat);
+
         if (content.DeclaredLength > rule.MaximumBytes)
             throw new FileOperationException(FileError.TooLarge);
-    }
-
-    private static void Demand(FluentValidation.Results.ValidationResult validation)
-    {
-        if (validation.Errors.FirstOrDefault() is { } failure)
-            throw new FileOperationException(Enum.TryParse<FileError>(failure.ErrorCode, out var error) ? error : FileError.InvalidUpload);
     }
 }

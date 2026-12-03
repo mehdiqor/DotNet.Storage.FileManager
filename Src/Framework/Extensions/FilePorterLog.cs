@@ -9,19 +9,31 @@ internal sealed class FilePorterLog<T>(FilePorterLogging options, ILogger<T>? lo
     internal void Start(string operation, Guid? fileId = null, Guid? sessionId = null)
     {
         if (options.Enabled)
-            logger?.LogInformation("Starting {Operation} for file {FileId}, session {SessionId}", operation, fileId, sessionId);
+            logger?.LogInformation(
+                "Starting {Operation} for file {FileId}, session {SessionId}",
+                operation,
+                fileId,
+                sessionId);
     }
 
     internal void Done(string operation, Guid? fileId = null, Guid? sessionId = null)
     {
         if (options.Enabled)
-            logger?.LogInformation("Completed {Operation} for file {FileId}, session {SessionId}", operation, fileId, sessionId);
+            logger?.LogInformation(
+                "Completed {Operation} for file {FileId}, session {SessionId}",
+                operation,
+                fileId,
+                sessionId);
     }
 
     internal void Read(string operation, Guid? fileId = null, Guid? sessionId = null)
     {
         if (options.Enabled)
-            logger?.LogDebug("Reading {Operation} for file {FileId}, session {SessionId}", operation, fileId, sessionId);
+            logger?.LogDebug(
+                "Reading {Operation} for file {FileId}, session {SessionId}",
+                operation,
+                fileId,
+                sessionId);
     }
 
     internal void WorkerFailure()

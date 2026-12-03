@@ -1,4 +1,4 @@
-using FilePorter.Application.Contracts.Operations;
+using FilePorter.Application.Contracts;
 
 namespace FilePorter.Application.Interfaces;
 

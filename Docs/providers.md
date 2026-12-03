@@ -2,6 +2,8 @@
 
 Use `AddFilePorter` to select one metadata store and one private object store. The host may pass connection strings, typed options or configured client factories. FilePorter does not bind settings files or environment variables.
 
+Import `FilePorter.Common` for `AddFilePorter` and `InitializeFilePorterAsync`. Each adapter exposes its registration extensions in the namespace formed by its package name followed by `.Common`, such as `FilePorter.Persistence.Sqlite.Common` or `FilePorter.Storage.S3.Common`. Provider-specific options follow the same convention with `.Contracts`. Import `FilePorter.Persistence.Relational.Contracts` for the shared relational options.
+
 | Adapter | Registration |
 | --- | --- |
 | FilePorter.Persistence.Sqlite | `UseSqlite(connectionString)`. Use a file-backed database, or supply an open shared connection for in-memory use. |

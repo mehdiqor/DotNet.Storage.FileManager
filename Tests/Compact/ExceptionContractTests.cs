@@ -1,10 +1,10 @@
-using FileManager.Persistence.Sqlite.Framework.Extensions;
+using FilePorter.Persistence.Sqlite.Common;
+using FilePorter.Common;
 using FilePorter.Domain.Exceptions;
-using FilePorter.Framework.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
-namespace FileManager.Tests.Compact;
+namespace FilePorter.Tests.Compact;
 
 public sealed class ExceptionContractTests
 {

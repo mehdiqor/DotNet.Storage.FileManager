@@ -2,19 +2,18 @@ using System.Net;
 using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
-using FileManager.Persistence.Sqlite.Framework.Extensions;
-using FileManager.Storage.S3.Framework.Extensions;
+using FilePorter.Persistence.Sqlite.Common;
+using FilePorter.Storage.S3.Common;
 using FilePorter.Application.Contracts;
-using FilePorter.Application.Contracts.Uploads;
 using FilePorter.Application.Interfaces;
+using FilePorter.Common;
 using FilePorter.Domain.Exceptions;
-using FilePorter.Framework.Extensions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
-using static FileManager.Tests.Compact.TestHost;
+using static FilePorter.Tests.Compact.TestHost;
 
-namespace FileManager.Tests.Compact;
+namespace FilePorter.Tests.Compact;
 
 public sealed class ProviderExceptionTests
 {
@@ -24,7 +23,7 @@ public sealed class ProviderExceptionTests
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "files.db");
         var services = new ServiceCollection();
         services.AddSingleton<IObjectStorage>(new TestStorage());
-        services.AddFilePorter(options => options.UseSqlite($"Data Source={path};Pooling=False"));
+        services.AddFilePorter(options => SqliteRegistration.UseSqlite(options, $"Data Source={path};Pooling=False"));
         await using var container = services.BuildServiceProvider();
 
         var failure = await Assert.ThrowsAsync<FilePorterProviderException>(() => container.InitializeFilePorterAsync());

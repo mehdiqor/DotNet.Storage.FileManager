@@ -1,10 +1,7 @@
-using FilePorter.Application.Contracts.Files;
-using FilePorter.Application.Contracts.Uploads;
 using FilePorter.Application.Contracts;
 using FilePorter.Application.Interfaces;
 using FilePorter.Application.Validators;
 using FilePorter.Common;
-using FilePorter.Domain.Entities;
 using FilePorter.Domain.Enums;
 using FilePorter.Domain.Exceptions;
 using FilePorter.Infrastructure.Repositories;

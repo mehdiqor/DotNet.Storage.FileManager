@@ -1,4 +1,4 @@
-using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Contracts;
 using FilePorter.Domain.Entities;
 
 namespace FilePorter.Common;

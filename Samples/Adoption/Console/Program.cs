@@ -1,12 +1,11 @@
 using Amazon.S3.Model;
 using Amazon.S3;
-using FileManager.Persistence.Sqlite.Framework.Extensions;
-using FileManager.Storage.S3.Framework.Extensions;
-using FilePorter.Application.Contracts.Uploads;
 using FilePorter.Application.Contracts;
 using FilePorter.Application.Interfaces;
+using FilePorter.Common;
 using FilePorter.Domain.Exceptions;
-using FilePorter.Framework.Extensions;
+using FilePorter.Persistence.Sqlite.Common;
+using FilePorter.Storage.S3.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 if (args is not [var endpoint, var accessKey, var secretKey, var sqliteFile])

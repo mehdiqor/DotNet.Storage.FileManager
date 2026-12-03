@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>S3 integration for FilePorter.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Src/FilePorter.csproj" />
+    <PackageReference Include="AWSSDK.S3" Version="4.0.16" />
+  </ItemGroup>
+</Project>

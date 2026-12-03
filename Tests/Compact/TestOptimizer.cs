@@ -1,7 +1,7 @@
-using FilePorter.Application.Contracts.Operations;
+using FilePorter.Application.Contracts;
 using FilePorter.Application.Interfaces;
 
-namespace FileManager.Tests.Compact;
+namespace FilePorter.Tests.Compact;
 
 public sealed class TestOptimizer : IMediaOptimizer
 {

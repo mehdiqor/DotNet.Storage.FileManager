@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Optional verified ImageMagick and FFmpeg optimization for FilePorter.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Src/FilePorter.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="FilePorter.Tests" />
+  </ItemGroup>
+</Project>

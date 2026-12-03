@@ -1,4 +1,4 @@
-namespace FilePorter.Application.Contracts.Operations;
+namespace FilePorter.Application.Contracts;
 
 public sealed record MediaOptimizationInput(
     Stream Content,

@@ -16,12 +16,11 @@ Pass an already configured S3 client and a private bucket. Register your impleme
 
 ```csharp
 using Amazon.S3;
-using FileManager.Persistence.Sqlite.Framework.Extensions;
-using FileManager.Storage.S3.Framework.Extensions;
-using FilePorter.Application.Contracts.Uploads;
 using FilePorter.Application.Contracts;
 using FilePorter.Application.Interfaces;
-using FilePorter.Framework.Extensions;
+using FilePorter.Common;
+using FilePorter.Persistence.Sqlite.Common;
+using FilePorter.Storage.S3.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 static async Task<Guid> StoreInvoiceAsync<TPolicy>(

@@ -1,13 +1,10 @@
-using FilePorter.Application.Contracts.Files;
-using FilePorter.Application.Contracts.Operations;
-using FilePorter.Application.Contracts.Scanning;
-using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Contracts;
 using FilePorter.Application.Interfaces;
 using FilePorter.Domain.Exceptions;
 using FilePorter.Infrastructure.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace FilePorter.Framework.Extensions;
+namespace FilePorter.Common;
 
 public sealed class FilePorterBuilder
 {

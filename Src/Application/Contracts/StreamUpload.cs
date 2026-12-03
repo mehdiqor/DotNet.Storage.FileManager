@@ -1,4 +1,4 @@
-namespace FilePorter.Application.Contracts.Uploads;
+namespace FilePorter.Application.Contracts;
 
 public sealed record StreamUpload(
     string IdempotencyKey,

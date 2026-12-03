@@ -1,17 +1,15 @@
 using System.Security.Cryptography;
 using FilePorter.Application.Contracts;
-using FilePorter.Application.Contracts.Operations;
-using FilePorter.Application.Contracts.Uploads;
 using FilePorter.Application.Interfaces;
+using FilePorter.Common;
 using FilePorter.Domain.Enums;
 using FilePorter.Domain.Exceptions;
-using FilePorter.Framework.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Xunit;
-using static FileManager.Tests.Compact.TestHost;
+using static FilePorter.Tests.Compact.TestHost;
 
-namespace FileManager.Tests.Compact;
+namespace FilePorter.Tests.Compact;
 
 public sealed class ProviderConformanceTests
 {

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>PostgreSql metadata adapter for FilePorter.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FilePorter.Persistence.Relational/FilePorter.Persistence.Relational.csproj" />
+    <PackageReference Include="Npgsql" Version="10.0.3" />
+  </ItemGroup>
+</Project>

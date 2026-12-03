@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace FilePorter.Application.Contracts.Uploads;
+namespace FilePorter.Application.Contracts;
 
 public sealed record UploadContent(
     string MediaType,

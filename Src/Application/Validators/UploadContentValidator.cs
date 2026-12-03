@@ -1,4 +1,4 @@
-using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Contracts;
 using FilePorter.Common;
 using FilePorter.Domain.Exceptions;
 using FluentValidation;

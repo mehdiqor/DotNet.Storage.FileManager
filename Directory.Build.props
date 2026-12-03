@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <Version>$(FilePorterVersion)</Version>
-    <PackageId>$([System.String]::Copy('$(MSBuildProjectName)').Replace('FileManager', 'FilePorter'))</PackageId>
+    <PackageId>$(MSBuildProjectName)</PackageId>
     <Title>$(PackageId) – File Management for .NET</Title>
     <PackageTags>file-management;file-storage;file-upload;streaming;presigned-url</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

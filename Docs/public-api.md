@@ -1,6 +1,6 @@
 # Working with files
 
-Resolve a scoped `IFileService` for operations. Pass the authenticated actor's subject and owner scope on each call. Configure an `IFileAccessPolicy` to decide which actions that identity can take.
+Resolve a scoped `IFileService` from `FilePorter.Application.Interfaces` for operations. Request and response types are in `FilePorter.Application.Contracts`. Pass the authenticated actor's subject and owner scope on each call. Configure an `IFileAccessPolicy` to decide which actions that identity can take.
 
 | Operations | Behavior |
 | --- | --- |

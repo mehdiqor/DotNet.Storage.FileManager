@@ -1,6 +1,4 @@
-using FilePorter.Application.Contracts.Files;
-using FilePorter.Application.Contracts.Scanning;
-using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Contracts;
 using FilePorter.Application.Interfaces;
 using FilePorter.Application.Services;
 using FilePorter.Application.Validators;
@@ -8,11 +6,11 @@ using FilePorter.Domain.Exceptions;
 using FilePorter.Infrastructure.BackgroundServices;
 using FilePorter.Infrastructure.Repositories;
 using FilePorter.Infrastructure.Services;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using FileAccess = FilePorter.Application.Services.FileAccess;
 
-namespace FilePorter.Framework.Extensions;
+namespace FilePorter.Common;
 
 public static class FilePorterRegistration
 {

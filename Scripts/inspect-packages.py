@@ -31,7 +31,7 @@ for document in (root / "README.md", *sorted((root / "Docs").glob("*.md"))):
 assert not list(directory.glob("FilePorter.AspNetCore.*")), "Unexpected HTTP package"
 for suffix in family:
     package_id = f"FilePorter{suffix}"
-    assembly = "FilePorter" if not suffix else f"FileManager{suffix}"
+    assembly = package_id
     with ZipFile(directory / f"{package_id}.{version}.nupkg") as package:
         members = set(package.namelist())
         assert {"LICENSE", "README.md", "Docs/release-notes.md"}.issubset(members), package_id

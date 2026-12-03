@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>MySql metadata adapter for FilePorter.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FilePorter.Persistence.Relational/FilePorter.Persistence.Relational.csproj" />
+    <PackageReference Include="MySqlConnector" Version="2.6.2" />
+  </ItemGroup>
+</Project>

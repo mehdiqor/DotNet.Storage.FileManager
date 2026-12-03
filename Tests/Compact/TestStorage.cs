@@ -4,7 +4,7 @@ using FilePorter.Application.Contracts;
 using FilePorter.Application.Interfaces;
 using FilePorter.Domain.Exceptions;
 
-namespace FileManager.Tests.Compact;
+namespace FilePorter.Tests.Compact;
 
 internal sealed class TestStorage : IObjectStorage
 {

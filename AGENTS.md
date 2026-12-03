@@ -65,7 +65,7 @@ FilePorter/
 └── Adapters/                  # Separately packaged provider projects
 ```
 
-Within provider projects, use `Common` for static registration and helpers, `Contracts` for provider options, and `Infrastructure` for provider implementations. Public namespaces may reflect existing package contracts when source files move.
+Within provider projects, use `Common` for static registration and helpers, `Contracts` for provider options, and `Infrastructure` for provider implementations. Use namespaces that follow the project name and the source folder.
 
 - When an EF FilePorter schema migration requires transforming existing database data, put the SQL in a dedicated file under `Src/Infrastructure/ExplicitQueries/` and execute it from the migration. Ensure the SQL file is available when migrations run, preserve existing migration artifacts for supported upgrade paths, and verify the data transformation and upgrade sequence with representative data.
 

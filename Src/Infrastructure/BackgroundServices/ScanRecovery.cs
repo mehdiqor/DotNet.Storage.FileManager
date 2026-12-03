@@ -1,4 +1,3 @@
-using FilePorter.Application.Contracts.Scanning;
 using FilePorter.Application.Contracts;
 using FilePorter.Domain.Entities;
 using FilePorter.Domain.Enums;

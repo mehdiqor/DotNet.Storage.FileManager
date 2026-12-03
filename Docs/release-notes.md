@@ -2,6 +2,10 @@
 
 The compact catalog is a fresh-install release. Hosts replacing the preview SDK need a new catalog prefix and their own data migration process. FilePorter exposes `IFileService` and typed DI. Business attachments, events and migrations across object stores belong to the host. A host that needs HTTP endpoints implements its own routing and response mapping.
 
+## Assembly and namespace names
+
+Adapter assemblies now use the same `FilePorter.*` names as their NuGet packages. Rebuild consumers of earlier previews with `FilePorter.Common` for SDK registration, `FilePorter.Application.Contracts` for DTOs, and the selected adapter namespaces listed in [provider setup](providers.md). Update direct assembly references to the new adapter filenames.
+
 ## Local verification
 
 ```sh

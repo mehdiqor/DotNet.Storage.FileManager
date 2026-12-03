@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>SqlServer metadata adapter for FilePorter.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FilePorter.Persistence.Relational/FilePorter.Persistence.Relational.csproj" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.1" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
+  </ItemGroup>
+</Project>

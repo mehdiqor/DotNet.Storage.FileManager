@@ -1,13 +1,11 @@
 using System.Collections.Concurrent;
 using FilePorter.Application.Contracts;
-using FilePorter.Application.Contracts.Operations;
-using FilePorter.Application.Contracts.Scanning;
 using FilePorter.Application.Interfaces;
-using FilePorter.Framework.Extensions;
+using FilePorter.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace FileManager.Tests.Compact;
+namespace FilePorter.Tests.Compact;
 
 internal sealed class TestHost
 {
@@ -41,8 +39,8 @@ internal sealed class TestHost
                 {
                     upload.SessionLifetime = Session;
                     var formats = new HashSet<string> { "application/octet-stream", "image/jpeg", "image/webp" };
-                    upload.Purposes.Add("file", new((long)1024, (IReadOnlySet<string>)formats));
-                    upload.Purposes.Add("convert", new((long)1024, (IReadOnlySet<string>)formats));
+                    upload.Purposes.Add("file", new((long)(long)1024, (IReadOnlySet<string>)formats));
+                    upload.Purposes.Add("convert", new((long)(long)1024, (IReadOnlySet<string>)formats));
                 })
                 .ConfigureLifecycle(lifecycle =>
                 {

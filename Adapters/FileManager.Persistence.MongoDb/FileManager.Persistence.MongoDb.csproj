@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Description>MongoDB metadata adapter for FileManager.</Description>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../../Src/FilePorter.csproj" />
-    <PackageReference Include="MongoDB.Driver" Version="3.14.1" />
-  </ItemGroup>
-</Project>

@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Description>Shared ADO.NET metadata persistence for FileManager.</Description>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../../Src/FilePorter.csproj" />
-  </ItemGroup>
-</Project>

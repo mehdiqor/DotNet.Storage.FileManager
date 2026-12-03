@@ -9,31 +9,31 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FilePorter", "Src\FilePorte
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Adapters", "Adapters", "{09DF2EE5-5FE7-3EC7-59CB-CAD7E0928979}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Persistence.MongoDb", "Adapters\FileManager.Persistence.MongoDb\FileManager.Persistence.MongoDb.csproj", "{30C89C6A-9628-47CD-9888-1D443F38F718}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FilePorter.Persistence.MongoDb", "Adapters\FilePorter.Persistence.MongoDb\FilePorter.Persistence.MongoDb.csproj", "{30C89C6A-9628-47CD-9888-1D443F38F718}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Persistence.MySql", "Adapters\FileManager.Persistence.MySql\FileManager.Persistence.MySql.csproj", "{72E675A2-41F4-41E8-8BA7-D56F1F923B91}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FilePorter.Persistence.MySql", "Adapters\FilePorter.Persistence.MySql\FilePorter.Persistence.MySql.csproj", "{72E675A2-41F4-41E8-8BA7-D56F1F923B91}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Persistence.Relational", "Adapters\FileManager.Persistence.Relational\FileManager.Persistence.Relational.csproj", "{EC4D5B11-78B3-4D62-9842-33C0C0772B35}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FilePorter.Persistence.Relational", "Adapters\FilePorter.Persistence.Relational\FilePorter.Persistence.Relational.csproj", "{EC4D5B11-78B3-4D62-9842-33C0C0772B35}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Persistence.PostgreSql", "Adapters\FileManager.Persistence.PostgreSql\FileManager.Persistence.PostgreSql.csproj", "{74E5C53A-DCF1-4F66-99BC-65CD0E92552B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FilePorter.Persistence.PostgreSql", "Adapters\FilePorter.Persistence.PostgreSql\FilePorter.Persistence.PostgreSql.csproj", "{74E5C53A-DCF1-4F66-99BC-65CD0E92552B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Persistence.SqlServer", "Adapters\FileManager.Persistence.SqlServer\FileManager.Persistence.SqlServer.csproj", "{60A3D203-DB3D-4B06-899B-66727AA4526B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FilePorter.Persistence.SqlServer", "Adapters\FilePorter.Persistence.SqlServer\FilePorter.Persistence.SqlServer.csproj", "{60A3D203-DB3D-4B06-899B-66727AA4526B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Persistence.Sqlite", "Adapters\FileManager.Persistence.Sqlite\FileManager.Persistence.Sqlite.csproj", "{48054A94-7D5C-4C3A-B1AD-67CC523062C4}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FilePorter.Persistence.Sqlite", "Adapters\FilePorter.Persistence.Sqlite\FilePorter.Persistence.Sqlite.csproj", "{48054A94-7D5C-4C3A-B1AD-67CC523062C4}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Processing.ClamAv", "Adapters\FileManager.Processing.ClamAv\FileManager.Processing.ClamAv.csproj", "{FD1892F1-99C7-498B-96EC-8F6529AB9C89}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FilePorter.Processing.ClamAv", "Adapters\FilePorter.Processing.ClamAv\FilePorter.Processing.ClamAv.csproj", "{FD1892F1-99C7-498B-96EC-8F6529AB9C89}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Processing.Media", "Adapters\FileManager.Processing.Media\FileManager.Processing.Media.csproj", "{36360C2F-6351-4A97-90B0-E31135C920F3}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FilePorter.Processing.Media", "Adapters\FilePorter.Processing.Media\FilePorter.Processing.Media.csproj", "{36360C2F-6351-4A97-90B0-E31135C920F3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Storage.MinIo", "Adapters\FileManager.Storage.MinIo\FileManager.Storage.MinIo.csproj", "{9FE22196-497D-462A-B09D-30B659BB1EDB}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FilePorter.Storage.MinIo", "Adapters\FilePorter.Storage.MinIo\FilePorter.Storage.MinIo.csproj", "{9FE22196-497D-462A-B09D-30B659BB1EDB}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Storage.S3", "Adapters\FileManager.Storage.S3\FileManager.Storage.S3.csproj", "{CA47A8BA-6383-461B-818C-EF95C828B727}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FilePorter.Storage.S3", "Adapters\FilePorter.Storage.S3\FilePorter.Storage.S3.csproj", "{CA47A8BA-6383-461B-818C-EF95C828B727}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Storage.SeaweedFs", "Adapters\FileManager.Storage.SeaweedFs\FileManager.Storage.SeaweedFs.csproj", "{7A5E31D1-3268-4DDD-8F7B-5EFC7DD099F1}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FilePorter.Storage.SeaweedFs", "Adapters\FilePorter.Storage.SeaweedFs\FilePorter.Storage.SeaweedFs.csproj", "{7A5E31D1-3268-4DDD-8F7B-5EFC7DD099F1}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManager.Tests", "Tests\FileManager.Tests.csproj", "{8C286CAE-7D33-4CE8-942E-C11A2D4CE0EA}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FilePorter.Tests", "Tests\FilePorter.Tests.csproj", "{8C286CAE-7D33-4CE8-942E-C11A2D4CE0EA}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>FilePorter SDK tests.</Description>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Adapters/FilePorter.Storage.S3/FilePorter.Storage.S3.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.14" />
+    <ProjectReference Include="../Adapters/FilePorter.Persistence.SqlServer/FilePorter.Persistence.SqlServer.csproj" />
+    <ProjectReference Include="../Adapters/FilePorter.Persistence.MySql/FilePorter.Persistence.MySql.csproj" />
+    <ProjectReference Include="../Adapters/FilePorter.Persistence.PostgreSql/FilePorter.Persistence.PostgreSql.csproj" />
+    <ProjectReference Include="../Adapters/FilePorter.Persistence.Sqlite/FilePorter.Persistence.Sqlite.csproj" />
+    <ProjectReference Include="../Adapters/FilePorter.Persistence.MongoDb/FilePorter.Persistence.MongoDb.csproj" />
+    <ProjectReference Include="../Adapters/FilePorter.Storage.MinIo/FilePorter.Storage.MinIo.csproj" />
+    <ProjectReference Include="../Adapters/FilePorter.Storage.SeaweedFs/FilePorter.Storage.SeaweedFs.csproj" />
+    <ProjectReference Include="../Adapters/FilePorter.Processing.ClamAv/FilePorter.Processing.ClamAv.csproj" />
+    <ProjectReference Include="../Adapters/FilePorter.Processing.Media/FilePorter.Processing.Media.csproj" />
+  </ItemGroup>
+</Project>

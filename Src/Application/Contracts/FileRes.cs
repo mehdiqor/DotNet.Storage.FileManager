@@ -1,6 +1,6 @@
 using FilePorter.Domain.Enums;
 
-namespace FilePorter.Application.Contracts.Files;
+namespace FilePorter.Application.Contracts;
 
 public sealed record FileRes(
     Guid Id,

@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Security.Cryptography;
-using FilePorter.Application.Contracts.Uploads;
-using FilePorter.Application.Services;
+using FilePorter.Application.Contracts;
 using FilePorter.Common;
 using FilePorter.Domain.Exceptions;
 

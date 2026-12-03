@@ -1,12 +1,12 @@
 using System.Data.Common;
-using FileManager.Persistence.MongoDb.Framework.Extensions;
-using FileManager.Persistence.MongoDb.Infrastructure.Data;
-using FileManager.Persistence.MySql.Framework.Extensions;
-using FileManager.Persistence.PostgreSql.Framework.Extensions;
-using FileManager.Persistence.Relational.Infrastructure.Data;
-using FileManager.Persistence.Sqlite.Framework.Extensions;
-using FileManager.Persistence.SqlServer.Framework.Extensions;
-using FilePorter.Framework.Extensions;
+using FilePorter.Persistence.MongoDb.Common;
+using FilePorter.Persistence.MongoDb.Contracts;
+using FilePorter.Persistence.MySql.Common;
+using FilePorter.Persistence.PostgreSql.Common;
+using FilePorter.Persistence.Relational.Contracts;
+using FilePorter.Persistence.Sqlite.Common;
+using FilePorter.Persistence.SqlServer.Common;
+using FilePorter.Common;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using MongoDB.Bson;
@@ -14,7 +14,7 @@ using MongoDB.Driver;
 using MySqlConnector;
 using Npgsql;
 
-namespace FileManager.Tests.Compact;
+namespace FilePorter.Tests.Compact;
 
 internal sealed class CatalogBackend : IAsyncDisposable
 {

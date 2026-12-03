@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Contracts;
 using FilePorter.Domain.Enums;
 using FilePorter.Domain.Exceptions;
 

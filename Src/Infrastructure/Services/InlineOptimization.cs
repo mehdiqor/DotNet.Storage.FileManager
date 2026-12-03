@@ -1,5 +1,4 @@
-using FilePorter.Application.Contracts.Operations;
-using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Contracts;
 using FilePorter.Application.Interfaces;
 using FilePorter.Domain.Exceptions;
 

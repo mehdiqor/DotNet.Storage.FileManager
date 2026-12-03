@@ -1,5 +1,4 @@
 using System.Net.Sockets;
-using FilePorter.Application.Contracts.Scanning;
 using FilePorter.Application.Contracts;
 using FilePorter.Application.Interfaces;
 using FilePorter.Domain.Entities;

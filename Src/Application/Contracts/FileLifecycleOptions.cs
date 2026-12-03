@@ -1,4 +1,4 @@
-namespace FilePorter.Application.Contracts.Files;
+namespace FilePorter.Application.Contracts;
 
 public sealed class FileLifecycleOptions
 {

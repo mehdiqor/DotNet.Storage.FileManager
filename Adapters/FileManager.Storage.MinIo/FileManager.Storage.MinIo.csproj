@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Description>MinIo integration for FileManager.</Description>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../../Src/FilePorter.csproj" />
-    <ProjectReference Include="../FileManager.Storage.S3/FileManager.Storage.S3.csproj" />
-  </ItemGroup>
-</Project>

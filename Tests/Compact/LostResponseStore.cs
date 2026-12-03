@@ -2,7 +2,7 @@ using FilePorter.Application.Interfaces;
 using FilePorter.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace FileManager.Tests.Compact;
+namespace FilePorter.Tests.Compact;
 
 internal sealed class LostResponseStore(IMetadataStore inner, Func<bool> loseResponse) : IMetadataStore
 {

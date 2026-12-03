@@ -1,4 +1,4 @@
-using FilePorter.Application.Contracts.Scanning;
+using FilePorter.Application.Contracts;
 using FilePorter.Infrastructure.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

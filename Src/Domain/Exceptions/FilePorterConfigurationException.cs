@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
 
 namespace FilePorter.Domain.Exceptions;
 
-/// <summary>Invalid SDK registration, provider settings, or provider factories.</summary>
 public sealed class FilePorterConfigurationException(
     string message,
     string? paramName = null,

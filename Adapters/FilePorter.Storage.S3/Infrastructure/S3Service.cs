@@ -11,7 +11,6 @@ using FilePorter.Domain.Exceptions;
 
 namespace FilePorter.Storage.S3.Infrastructure;
 
-/// <summary>Streaming implementation of the S3 protocol, including compatible gateways.</summary>
 internal sealed class S3Service : IObjectStorage, IDisposable
 {
     private readonly S3Options _options;

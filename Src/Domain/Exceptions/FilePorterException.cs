@@ -1,6 +1,5 @@
 namespace FilePorter.Domain.Exceptions;
 
-/// <summary>Base type for errors reported by FilePorter and its adapters.</summary>
 public abstract class FilePorterException : Exception
 {
     protected FilePorterException(

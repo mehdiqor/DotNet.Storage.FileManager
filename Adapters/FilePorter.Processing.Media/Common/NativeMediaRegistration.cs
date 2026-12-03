@@ -7,10 +7,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FilePorter.Processing.Media.Common;
 
-/// <summary>Registers native format handlers through the FilePorter builder.</summary>
 public static class NativeMediaRegistration
 {
-    /// <summary>Enables inline media processing for supported formats using host-installed tools.</summary>
+    /// <summary>Requires the native tools configured in <see cref="NativeMediaOptions"/>.</summary>
     public static FilePorterBuilder UseNativeMedia(
         this FilePorterBuilder builder,
         MediaOptimizationOptions optimization,

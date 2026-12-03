@@ -7,7 +7,6 @@ using FilePorter.Domain.Exceptions;
 
 namespace FilePorter.Storage.SeaweedFs.Infrastructure;
 
-/// <summary>Server-side file access through the private SeaweedFS filer.</summary>
 internal sealed class SeaweedFsService : IObjectStorage, IDisposable
 {
     private readonly HttpClient _client;

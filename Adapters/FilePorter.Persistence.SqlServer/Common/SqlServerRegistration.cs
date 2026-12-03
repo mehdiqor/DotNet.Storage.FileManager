@@ -7,10 +7,9 @@ using Microsoft.Data.SqlClient;
 
 namespace FilePorter.Persistence.SqlServer.Common;
 
-/// <summary>Configures SqlServer metadata persistence.</summary>
 public static class SqlServerRegistration
 {
-    /// <summary>Uses the supplied connection string. The adapter opens and disposes its own connections.</summary>
+    /// <summary>The adapter owns the connections it creates.</summary>
     public static FilePorterBuilder UseSqlServer(
         this FilePorterBuilder builder,
         string connectionString,
@@ -25,7 +24,7 @@ public static class SqlServerRegistration
             options);
     }
 
-    /// <summary>Uses the host's scoped connection. The host retains ownership.</summary>
+    /// <summary>The host retains ownership of the supplied connection.</summary>
     public static FilePorterBuilder UseSqlServer(
         this FilePorterBuilder builder,
         Func<IServiceProvider, SqlConnection> resolveConnection,

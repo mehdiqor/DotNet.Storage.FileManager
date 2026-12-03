@@ -11,7 +11,7 @@ namespace FilePorter.Persistence.MongoDb.Common;
 
 public static partial class MongoDbRegistration
 {
-    /// <summary>Reuses the supplied host client for all catalog operations and sessions.</summary>
+    /// <summary>The host retains ownership of the supplied client.</summary>
     public static FilePorterBuilder UseMongoDb(
         this FilePorterBuilder builder,
         IMongoClient client,
@@ -22,7 +22,6 @@ public static partial class MongoDbRegistration
         return builder.UseMongoDb(_ => client, databaseName, options);
     }
 
-    /// <summary>Resolves the host client from the DI container.</summary>
     public static FilePorterBuilder UseMongoDb(
         this FilePorterBuilder builder,
         Func<IServiceProvider, IMongoClient> client,

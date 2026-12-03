@@ -1,6 +1,5 @@
 namespace FilePorter.Processing.Media.Contracts;
 
-/// <summary>Sets executable paths and resource limits for native format handlers.</summary>
 public sealed record NativeMediaOptions(
     string ImageMagick = "magick",
     string FFmpeg = "ffmpeg",

@@ -1,4 +1,3 @@
-"""Check the packed family, documentation, symbols and runtime dependency boundaries."""
 from pathlib import Path, PurePosixPath
 import posixpath
 import re

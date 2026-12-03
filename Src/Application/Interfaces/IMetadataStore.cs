@@ -2,7 +2,7 @@ using FilePorter.Domain.Entities;
 
 namespace FilePorter.Application.Interfaces;
 
-/// <summary>Compact catalog extension point. Reads return detached snapshots.</summary>
+/// <summary>Reads return detached snapshots.</summary>
 public interface IMetadataStore
 {
     Task InitializeAsync(

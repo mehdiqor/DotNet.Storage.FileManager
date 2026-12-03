@@ -62,7 +62,7 @@ internal abstract class NativeMediaOptimizer(
             if (!valid || !File.Exists(candidate) || new FileInfo(candidate).Length >= input.Length)
                 return null;
 
-            // Move the verified output out of the scratch directory and give it delete-on-close ownership.
+            // The scratch directory is removed before the caller can read the returned stream.
             var result = Path.Combine(root, $"filemanager-candidate-{Guid.NewGuid():N}.{outputExtension}");
             if (!OperatingSystem.IsWindows())
                 File.SetUnixFileMode(candidate, UnixFileMode.UserRead | UnixFileMode.UserWrite);

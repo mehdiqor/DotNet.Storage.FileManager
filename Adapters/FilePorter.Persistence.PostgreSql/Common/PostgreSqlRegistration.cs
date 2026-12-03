@@ -7,10 +7,9 @@ using Npgsql;
 
 namespace FilePorter.Persistence.PostgreSql.Common;
 
-/// <summary>Configures PostgreSql metadata persistence.</summary>
 public static class PostgreSqlRegistration
 {
-    /// <summary>Uses the supplied connection string. The adapter opens and disposes its own connections.</summary>
+    /// <summary>The adapter owns the connections it creates.</summary>
     public static FilePorterBuilder UsePostgreSql(
         this FilePorterBuilder builder,
         string connectionString,
@@ -25,7 +24,7 @@ public static class PostgreSqlRegistration
             options);
     }
 
-    /// <summary>Uses the host's scoped connection. The host retains ownership.</summary>
+    /// <summary>The host retains ownership of the supplied connection.</summary>
     public static FilePorterBuilder UsePostgreSql(
         this FilePorterBuilder builder,
         Func<IServiceProvider, NpgsqlConnection> resolveConnection,

@@ -10,7 +10,6 @@ namespace FilePorter.Persistence.Relational.Common;
 
 public static class RelationalMetadataRegistration
 {
-    /// <summary>Parses adapter settings and reports malformed input as a FilePorter configuration error.</summary>
     public static T ParseConnectionString<T>(string connectionString) where T : DbConnectionStringBuilder, new()
     {
         FilePorterConfigurationException.ThrowIfNullOrWhiteSpace(connectionString);

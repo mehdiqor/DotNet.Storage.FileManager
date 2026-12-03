@@ -3,7 +3,6 @@ using System.Data.Common;
 
 namespace FilePorter.Persistence.Relational.Infrastructure;
 
-/// <summary>Database-specific SQL and expected native errors for a relational adapter.</summary>
 public abstract class RelationalDialect
 {
     /// <summary>Text column type capable of storing a complete metadata snapshot.</summary>

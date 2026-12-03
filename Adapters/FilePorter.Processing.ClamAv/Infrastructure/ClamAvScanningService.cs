@@ -9,7 +9,7 @@ using FilePorter.Domain.Exceptions;
 
 namespace FilePorter.Processing.ClamAv.Infrastructure;
 
-/// <summary>Streaming ClamAV protocol client. Reads a complete NUL-terminated verdict before trusting it.</summary>
+/// <summary>Reads a complete NUL-terminated verdict before trusting it.</summary>
 internal sealed class ClamAvScanningService(ClamAvOptions options) : IVirusScanningService
 {
     private readonly ClamAvOptions _options = options;

@@ -7,10 +7,9 @@ using MySqlConnector;
 
 namespace FilePorter.Persistence.MySql.Common;
 
-/// <summary>Configures MySql metadata persistence.</summary>
 public static class MySqlRegistration
 {
-    /// <summary>Uses the supplied connection string. The adapter opens and disposes its own connections.</summary>
+    /// <summary>The adapter owns the connections it creates.</summary>
     public static FilePorterBuilder UseMySql(
         this FilePorterBuilder builder,
         string connectionString,
@@ -25,7 +24,7 @@ public static class MySqlRegistration
             options);
     }
 
-    /// <summary>Uses the host's scoped connection. The host retains ownership.</summary>
+    /// <summary>The host retains ownership of the supplied connection.</summary>
     public static FilePorterBuilder UseMySql(
         this FilePorterBuilder builder,
         Func<IServiceProvider, MySqlConnection> resolveConnection,

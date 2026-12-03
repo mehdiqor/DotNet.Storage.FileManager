@@ -5,7 +5,6 @@ using FilePorter.Domain.Exceptions;
 
 namespace FilePorter.Domain.Entities;
 
-/// <summary>Logical file and its two current representations.</summary>
 public sealed record CatalogFile
 {
     [JsonConstructor]

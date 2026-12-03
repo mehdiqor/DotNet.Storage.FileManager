@@ -18,7 +18,7 @@ public static class S3Registration
         return builder;
     }
 
-    /// <summary>Reuses a configured client owned by the host.</summary>
+    /// <summary>The host retains ownership of the supplied client.</summary>
     public static FilePorterBuilder UseS3(
         this FilePorterBuilder builder,
         IAmazonS3 client,

@@ -1,0 +1,32 @@
+using Amazon.S3;
+using FileManager.Storage.S3;
+
+namespace FileManager.Storage.MinIo;
+
+public static class MinIoRegistration
+{
+    public static FilePorterBuilder UseMinIo(this FilePorterBuilder builder, MinIoOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentException.ThrowIfNullOrWhiteSpace(options.Endpoint);
+        ArgumentException.ThrowIfNullOrWhiteSpace(options.AccessKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(options.SecretKey);
+        var endpoint = options.Endpoint.Contains("://", StringComparison.Ordinal)
+            ? options.Endpoint
+            : $"{(options.UseSsl ? "https" : "http")}://{options.Endpoint}";
+        return builder.UseS3(new S3Options
+        {
+            ServiceUrl = endpoint,
+            AccessKey = options.AccessKey,
+            SecretKey = options.SecretKey,
+            BucketName = options.BucketName,
+            Region = options.Region ?? "us-east-1",
+            StoreIdentity = options.StoreIdentity,
+            ForcePathStyle = true
+        });
+    }
+
+    public static FilePorterBuilder UseMinIo(this FilePorterBuilder builder, IAmazonS3 client,
+        string bucketName, string? storeIdentity = null) =>
+        builder.UseS3(client, bucketName, storeIdentity);
+}

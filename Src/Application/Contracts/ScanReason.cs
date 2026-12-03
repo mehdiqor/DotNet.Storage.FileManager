@@ -4,6 +4,5 @@ public enum ScanReason
 {
     ScannerUnavailable,
     InputLimit,
-    ObjectUnavailable,
-    PolicyUnavailable
+    ObjectUnavailable
 }

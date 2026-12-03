@@ -7,7 +7,7 @@
     <Version>$(FilePorterVersion)</Version>
     <PackageId>$([System.String]::Copy('$(MSBuildProjectName)').Replace('FileManager', 'FilePorter'))</PackageId>
     <Title>$(PackageId) – File Management for .NET</Title>
-    <PackageTags>file-management;file-storage;file-upload;streaming;presigned-url;attachments</PackageTags>
+    <PackageTags>file-management;file-storage;file-upload;streaming;presigned-url</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/mehdiqor/DotNet.Storage.FileManager</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -27,6 +27,6 @@
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="/" />
     <None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="/" />
-    <None Include="$(MSBuildThisFileDirectory)Docs/*.md" Pack="true" PackagePath="Docs/" />
+    <None Include="$(MSBuildThisFileDirectory)Docs/*.md" Exclude="$(MSBuildThisFileDirectory)Docs/Simplify FilePorter metadata.md" Pack="true" PackagePath="Docs/" />
   </ItemGroup>
 </Project>

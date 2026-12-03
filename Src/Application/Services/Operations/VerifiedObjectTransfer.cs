@@ -1,22 +1,24 @@
+using System.Buffers;
+using System.Security.Cryptography;
 using FileManager.Application.Contracts;
 using FileManager.Application.Contracts.Uploads;
 using FileManager.Application.Interfaces;
 using FileManager.Application.Services.Uploads;
 using FileManager.Domain.Exceptions;
-using FileManager.Infrastructure.Repositories;
+using FileManager.Domain.Entities;
 
 namespace FileManager.Application.Services.Operations;
 
 internal sealed class VerifiedObjectTransfer(UploadSpool spool)
 {
-    internal async Task<VerifiedUpload> ReadAsync(IObjectStorage storage, BlobVersion blob, long maximum, CancellationToken ct)
+    internal async Task<VerifiedUpload> ReadAsync(IObjectStorage storage, Representation blob, long maximum, CancellationToken ct)
     {
-        var stored = await storage.StatAsync(blob.Key, ct, blob.VersionId);
-        if (stored is null || stored.Length != blob.Length || (blob.ETag is { } etag && etag != stored.ETag))
+        var stored = await storage.StatAsync(blob.Key, ct, blob.Object.VersionId);
+        if (stored is null || stored.Length != blob.Object.Length || (blob.Object.ETag is { } etag && etag != stored.ETag))
             throw new FileOperationException(FileError.Unavailable);
 
         await using var opened = await storage.OpenAsync(blob.Key, expected: stored, cancellationToken: ct);
-        return await spool.VerifyAsync(opened.Content, new UploadContent("application/octet-stream", blob.Length, blob.Sha256),
+        return await spool.VerifyAsync(opened.Content, new UploadContent("application/octet-stream", blob.Object.Length, blob.Sha256),
             new UploadPurpose(maximum, new HashSet<string> { "application/octet-stream" }), ct);
     }
 
@@ -37,16 +39,38 @@ internal sealed class VerifiedObjectTransfer(UploadSpool spool)
             throw new FileOperationException(FileError.LengthMismatch);
 
         await using var saved = await storage.OpenAsync(key, expected: stored, cancellationToken: ct);
-        var digest = await System.Security.Cryptography.SHA256.HashDataAsync(saved.Content, ct);
+        var digest = await HashExactAsync(saved.Content, bytes.Length, ct);
         if (Convert.ToHexString(digest) != bytes.Digest)
             throw new FileOperationException(FileError.DigestMismatch);
 
         return stored;
     }
 
-    internal static Guid StableId(string value)
+    private static async Task<byte[]> HashExactAsync(Stream input, long length, CancellationToken ct)
     {
-        var digest = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value));
-        return new Guid(digest.AsSpan(0, 16));
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
+        try
+        {
+            var remaining = length;
+            while (remaining > 0)
+            {
+                var count = await input.ReadAsync(buffer.AsMemory(0, (int)Math.Min(remaining, buffer.Length)), ct);
+                if (count == 0)
+                    throw new FileOperationException(FileError.LengthMismatch);
+
+                hash.AppendData(buffer.AsSpan(0, count));
+                remaining -= count;
+            }
+
+            if (await input.ReadAsync(buffer.AsMemory(0, 1), ct) != 0)
+                throw new FileOperationException(FileError.LengthMismatch);
+
+            return hash.GetHashAndReset();
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+        }
     }
 }

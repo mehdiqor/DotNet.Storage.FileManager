@@ -1,12 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <FileManagerProvider Condition="'$(FileManagerProvider)' == ''">Sqlite</FileManagerProvider>
-    <DefineConstants>$(DefineConstants);PROVIDER_$(FileManagerProvider)</DefineConstants>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="FilePorter.Persistence.$(FileManagerProvider)" Version="$(SdkPreview)" />
-    <PackageReference Include="FilePorter.Storage.S3" Version="$(SdkPreview)" />
+    <PackageReference Include="FilePorter.Persistence.Sqlite" Version="$(FilePorterVersion)" />
+    <PackageReference Include="FilePorter.Storage.S3" Version="$(FilePorterVersion)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
   </ItemGroup>
 </Project>

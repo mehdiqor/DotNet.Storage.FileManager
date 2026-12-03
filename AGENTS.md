@@ -36,3 +36,43 @@
 - Keep methods focused and arrange operations in execution order. Use descriptive names for intermediate values when they clarify intent; do not compress distinct business steps into dense expressions.
 - Use structured logging with named placeholders and relevant identifiers. Service methods that change entities should log at the beginning and after successful completion; read methods should have one caller log. Avoid redundant messages and never log OTPs, passwords, tokens, hashes, or other secrets.
 - Preserve existing naming, indentation, line endings, and formatting conventions. Do not introduce unrelated formatting changes, and keep the repository rule against a trailing newline at the end of edited files.
+
+
+## New Solution Structure
+
+Create every new solution using this structure:
+
+```text
+FilePorter/
+├── FilePorter.sln
+├── Docs/SomeDocs.md
+└── Src/
+    ├── Program.cs
+    ├── FilePorter.csproj
+    ├── Domain/
+    │   ├── Entities/         # BaseEntity, AggregateRoot, AdminUser
+    │   ├── Enums/            # AdminRoles, OrderDirection, SmsServiceStatus
+    │   └── Exceptions/       # BaseException + concrete exceptions
+    ├── Application/
+    │   ├── Contracts/        # Request/response DTOs
+    │   ├── Interfaces/       # IRepository, IUnitOfWork, services abstractions
+    │   ├── Services/         # Application services
+    │   └── Validators/       # FluentValidation validators + filter
+    ├── Framework/
+    │   ├── Extensions/       # DependencyInjection, WebApplication, Queryable, DateTime …
+    │   └── Utilities/        # Result, ErrorKeys, Pagination, helpers
+    └── Infrastructure/
+        ├── BackgroundServices/    # StartupHostedService (migrate + seed)
+        ├── Data/                  # FilePorterDbContext, EntityConfigurations, interceptors
+        ├── Migrations/            # EF FilePorter migrations
+        ├── Repositories/          # Repository, UnitOfWork, concrete repositories
+        ├── Seeders/               # FilePorterSeeder
+        └── Services/              # JwtService, CacheService, CaptchaService, KavenegarService
+```
+- When an EF FilePorter schema migration requires transforming existing database data, put the SQL in a dedicated file under `Src/Infrastructure/ExplicitQueries/` and execute it from the migration. Ensure the SQL file is available when migrations run, preserve existing migration artifacts for supported upgrade paths, and verify the data transformation and upgrade sequence with representative data.
+
+---
+
+## Sample File Manager Implementations
+- /Users/mehdi/Desktop/i4twins/projects/i4twins.repositories/Src/Application/Services/FileService.cs
+- /Users/mehdi/Desktop/Developer/Farmoon/Src/Application/Services/FileService.cs

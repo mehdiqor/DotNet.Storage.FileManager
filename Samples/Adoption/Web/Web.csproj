@@ -1,7 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
-  <ItemGroup>
-    <PackageReference Include="FilePorter.AspNetCore" Version="$(SdkPreview)" />
-    <PackageReference Include="FilePorter.Persistence.Sqlite" Version="$(SdkPreview)" />
-    <PackageReference Include="FilePorter.Storage.S3" Version="$(SdkPreview)" />
-  </ItemGroup>
-</Project>

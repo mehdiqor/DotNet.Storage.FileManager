@@ -16,6 +16,5 @@ public enum FileError
     Expired,
     PrivateLinksUnsupported,
     InvalidRange,
-    AttachmentProtected,
     InvalidRequest
 }

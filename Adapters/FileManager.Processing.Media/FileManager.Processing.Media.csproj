@@ -3,7 +3,7 @@
     <Description>Optional verified ImageMagick and FFmpeg optimization for FileManager.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Src/FileManager.csproj" />
+    <ProjectReference Include="../../Src/FilePorter.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="FileManager.Tests" />

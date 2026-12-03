@@ -1,90 +1,40 @@
-# FilePorter SDK for .NET 10
+# FilePorter compact release specification
 
-FilePorter is a public NuGet SDK for .NET applications that manage files. A developer should be able to install the core and the adapters they need, register them in the host’s dependency injection (DI) container, and upload, attach and read a file using the same public API across providers. This is the specification for the planned release.
+FilePorter manages private bytes and a scoped logical file ID for a .NET 10 host. The host authenticates the actor, provides an authorization policy and owns all business relationships. It records file IDs with its business records in its own transaction and checks retained references before calling deletion. The host may emit events after successful operations, perform owner changes in its own business model and migrate older data through its own tools.
 
-## Product boundary
+## Contract
 
-The two reference applications supplied examples of useful file behavior. Their adoption, namespaces, business entities, identity services, message contracts, configuration keys and deployment conventions are outside the release contract. The SDK defines portable concepts such as an owner scope, purpose, file ID, representation, host reference and lifecycle event. The host supplies its policies, identities, business records and infrastructure.
+Configure via `AddFilePorter(Action<FilePorterBuilder>)`. Supply exactly one metadata adapter and one storage adapter using typed inputs or host-owned clients. Call `InitializeFilePorterAsync` before using the service or starting scan recovery. Resolve the scoped `IFileService` for stream upload and replacement, direct session begin/status/cancel/complete, metadata and scope listing, full and ranged streaming, signed download, deletion and cleanup. The host retains input stream ownership and disposes download responses. Its authorization policy receives operation, actor, scope, optional file and purpose. The default policy denies all operations.
 
-Keep public types small, documented and consistent. Separate metadata persistence from byte storage, authorization from identity, scan verdict from availability, and internal recovery work from external event delivery. A console consumer should be as natural to configure as an ASP.NET Core host.
+## Catalog and lifecycle
 
-## Consumer configuration
+Per prefix, the catalog contains three tables or collections including schema history. `files` stores logical file data, active main and optional thumbnail, revision and expiry for requested deletion. Each slot stores the exact object identity, SHA-256, media type, length, verdict, scan due time, lease token and attempt count. `upload_sessions` stores two independent upload targets at most, scoped retry identity, intent fingerprint, signed staging expiry, immutable final attempt keys, committed result and retirement pointers. `schema_migrations` records compact version 1. Index owner-scoped listing, session identity and cleanup, deletion and scan work. A legacy prefix must be rejected before schema changes. The host supplies any named SQL schema. MongoDB requires transactions on a replica set or sharded deployment.
 
-The following sketches describe the proposed API shape. The implementation must compile equivalent examples against packed NuGet artifacts. Names and package IDs will be finalized during API review.
+An upload intent can be replayed until the session expires (15 minutes by default). A new upload key is scoped to the actor and owner, and a replacement key is also scoped to a file. Changed declarations or stream bytes conflict during that window. After expiry and before cleanup, an existing key reports expiry. Once purged, it can start a new upload. Each file allows one unfinished session and up to eight retained sessions, including finished sessions. Each target permits four write claims during the window. A competing finalizer may see a conflict or the recorded result. Cancellation stops further publication, with already-published targets still active. Issued staging links keep their original expiry. Replacement requires an available file.
 
-```csharp
-var connection = configuration.GetConnectionString("FileMetadata")
-    ?? throw new InvalidOperationException("Missing FileMetadata connection string.");
+Direct completion uses a provider version or conditional ETag when opening staging, verifies caller declarations, and copies verified bytes to a uniquely owned final key. Both upload paths claim and record the key before writing. They verify the saved bytes and publish the file pointer and replay result with one atomic conditional change. A lost persistence response can be recovered by re-reading or replaying. Pending files stay out of listing. Retired bytes remain accessible through previously issued signed links until their expiry. A delete immediately hides the file and blocks new reads and signing, then schedules physical cleanup. The host invokes bounded owner-scoped cleanup. Session cleanup happens after staging expiry and the write lease, and after the signed-link grace period for any retired representation. Cleanup conditionally fences the expired session before touching object keys. Metadata is purged only after its referenced cleanup succeeds. Object storage implementations must honor request cancellation and fence or finish writes within the configured lease.
 
-services.AddFileManager(files =>
-{
-    files.UsePostgreSql(connection);
-    files.UseS3(configuration.GetSection("Files:Objects"));
-});
-```
+## F01–F12 release checks
 
-Switching metadata providers changes the registration and the installed adapter. File operations and object storage configuration stay portable. The MongoDB adapter can reuse the host’s existing client. Event handling is a separate choice.
+| ID | Behavior and verification |
+| --- | --- |
+| F01 | Stream upload and selective replacement accept non-seekable streams. Verify purpose, names, exact length and SHA-256 declarations. Test cancellation, equal replay and changed-input conflict. |
+| F02 | Direct upload uses stable target IDs and staging links, status, cancellation and explicit completion. Test mismatches, overwrites, exact version reads, independent targets and racing finalizers. |
+| F03 | Identical uploads use distinct keys. Test lost commit responses, committed replay, and deletion of one file leaving the other readable. |
+| F04 | Verify scope, permission, metadata, pagination, typed inclusive byte ranges, signed lifetime and response disposal. The host maps its own HTTP ranges and status responses. |
+| F05 | The host owns attachments and retention. Verify that deletion hides a file, respects the signed-link grace period and leaves other logical files intact. |
+| F06 | During scanner outage serve authorized full and ranged streams marked Unscanned, and refuse signing. Recovery claims due work by conditional update, and applies clean or infected only to matching bytes and lease. Test restart, two workers, lease expiry, replacement and deletion. |
+| F07 | Validate original declarations before optional bounded inline optimization. Preserve format by default. Allow approved conversions per purpose. Invalid or insufficiently smaller output falls back to original. Verify the served digest, content type, length and verdict on both upload paths. |
+| F08 | Hosts emit their own events after successful FilePorter operations. No FilePorter event store or worker participates in file operations. |
+| F09 | FilePorter cleans expired staging, abandoned attempts and retired or deleted objects. Test retries, lease protection, expiry and bounded batches. |
+| F10 | A fresh prefix installs the compact schema. Test legacy rejection with no partial installation. Historical import and in-place conversion are outside this release. |
+| F11 | Run the same durability, failure and contention checks on SQL Server, PostgreSQL, MySQL, SQLite and MongoDB. Count three objects per catalog with processing on and off. |
+| F12 | Restore a clean console consumer from packed artifacts. Verify typed DI, logging in both modes, compact dependencies, README links and a real private object store. |
 
-```csharp
-services.AddFileManager(files =>
-{
-    files.UseMongoDb(mongoClient, databaseName: "file_catalog");
-    files.UseS3(configuration.GetSection("Files:Objects"));
-    files.AddEventHandler<AuditFileEvents>();
-});
-```
+## Processing and logging
 
-| Host choice | Proposed registration | Acceptance condition |
-| --- | --- | --- |
-| SQL Server | `UseSqlServer(...)` | Reference and host record share a native transaction. |
-| MySQL | `UseMySql(...)` | Collation, index limits and duplicate writes pass the common tests. |
-| PostgreSQL | `UsePostgreSql(...)` | Rollback and concurrent worker claims pass on a real database. |
-| SQLite | `UseSqlite(...)` | A file-backed database passes restart, contention and upgrade tests. |
-| MongoDB | `UseMongoDb(client, databaseName)` | Transactions use the same client and active session on a supported topology. |
-| Another database | Install and register a conforming adapter | The common suite can run without a core change. |
+Scan at finalization when enabled. An infected result prevents publication. During outage or an indeterminate verdict, persist Unscanned and its due time. Recovery reads and verifies the exact active bytes, then checks the slot fingerprint and lease before applying the verdict. Infected representations block subsequent streams and signing. Previously issued provider links last until their expiry. Configure the scanner consistently for all workers sharing a catalog.
 
-Each metadata provider supports durable idempotency, conditional updates, reference retention, atomic work records and event capture when enabled. Advertise supported engine, driver, topology and feature combinations only after verification. Object bytes can live in S3, MinIO or SeaweedFS independently of that choice.
+Optimization runs inline after original validation. Registered per-format optimizers receive bounded inputs and a timeout. Configure input size, parallelism and minimum savings. Publish whichever verified representation passes selection, and scan the exact selected bytes.
 
-## Behavior and verification
-
-| ID | Public behavior | Evidence required for release |
-| --- | --- | --- |
-| F01 | Stream uploads and selective stream replacements accept non-seekable input, caller-scoped idempotency, purpose limits, filename and signature checks, server-computed SHA-256 and cancellation. | A replay returns the original ID. Changed content conflicts. Memory remains bounded and partial writes are recoverable. |
-| F02 | Direct upload sessions expose stable IDs, expiry, independent main/thumbnail targets, metadata edits and selective replacement. Explicit completion, storage notification and polling converge. A canceled session stops publication of unfinished targets. | Reorder and repeat callbacks. Check exact declared length independently of the maximum. Mismatches never publish invalid content. |
-| F03 | Verified bytes may be reused within the permitted scope, provider and policy. Logical files retain separate identities, access and lifetimes. | Race identical uploads and delete one reference. The other file stays readable. Client-provided hashes alone never authorize reuse. |
-| F04 | Read metadata, single/batch files, linked files and pending/status queries. Support authorized key/hash lookup, existence, streaming downloads, expiring links and HTTP byte ranges. | Check access, storage length, 200/206/416, cancellation, safe filename, response headers, stream disposal and provider-specific link expiry. |
-| F05 | Attach, detach and replace file sets on host records, transfer or remove an owner scope, and perform authorized or trusted bulk deletion. | Host-owned transactions make a record and its attachment visible together. Rollback, cleanup races and replay retain referential integrity. |
-| F06 | When an enabled malware scanner is unavailable, allow authorized reads of otherwise valid bytes and mark them Unscanned. Automatically rescan those bytes after recovery. | Test restart, concurrent workers, replacement and shared content. Clean keeps availability. Infected quarantines affected content, invalidates caches and blocks new reads and links. |
-| F07 | Process eligible media under configurable schedules and resource limits. Switch to a verified smaller representation under the same logical file ID. Preserve the format by default and require separate host approval by purpose for conversion. | Verify content fidelity, minimum savings, lease recovery, original fallback and delayed cleanup. |
-| F08 | Expose lifecycle events to interested hosts. A host can ignore events, handle them locally or forward them using an integration it owns. | A host with zero handlers can complete the whole file lifecycle. Subscribed hosts see versioned events only for committed changes. |
-| F09 | Support storage health, selection, bulk operations, signed URL capabilities, reconciliation, expired sessions and resumable migration across providers and buckets. | Verify copies by content, keep resumable progress and recheck references before optional removal at the source. |
-| F10 | Provide a tested import guide for generic historical records. | Preserve file IDs, attachments, thumbnail links, active representation, ownership and real scan state. Run import examples twice on fixtures. |
-| F11 | Support SQL Server, MySQL, PostgreSQL, SQLite and MongoDB as first-party metadata adapters. Publish the provider extension contract. | Install each adapter through host DI and run common persistence, failure and concurrency tests on its real engine. |
-| F12 | Ship a public NuGet package family targeting .NET 10 with optional HTTP, processing, database and storage integrations. | Restore from packed artifacts into fresh hosts. Check dependencies, compatibility, docs, license, symbols, versioning and publication readiness. |
-
-## Events and transactions
-
-The host owns the database commit. A file reference and the host record that uses it can share a relational transaction or a MongoDB transaction on the same deployment and session. A database rollback also discards related pending notifications. Object storage operations use verification and compensating cleanup across this boundary.
-
-The proposed public event envelope carries a stable event ID, kind, schema version, file ID, representation version when relevant, timestamp and correlation information. A host registers an async handler through DI. The handler decides whether to update a local projection, publish to a broker, or send a notification over a connection it owns. Transport libraries and routing details belong to that handler.
-
-The proposed durable mode stores an outgoing record with the file change and delivers it after commit. Handlers must tolerate replay after a crash. Keep per-subscriber progress and document ordering within a file. An installation with no handlers needs no delivery worker or event transport. Validation, cleanup and recovery scanning still run independently. Expose stable error keys and let hosts localize user-facing messages.
-
-## Action plans
-
-Work through the numbered plans in dependency order. Each document includes implementation steps and observable acceptance criteria. Database adapters 03 and 04 can be developed independently once plan 02 is stable.
-
-1. [Define and package the public .NET 10 API](Action_Plans/01-publicPackage-implemented.md)
-2. [Design provider contracts and host DI](Action_Plans/02-persistenceContracts-implemented.md)
-3. [Implement SQL Server, MySQL, PostgreSQL and SQLite](Action_Plans/03-relationalProviders-implemented.md)
-4. [Implement MongoDB and prove provider extensibility](Action_Plans/04-mongoProvider-implemented.md)
-5. [Implement object storage and both upload paths](Action_Plans/05-storageUploads-implemented.md)
-6. [Implement reads, access, attachments and deletion](Action_Plans/06-accessAndReferences-implemented.md)
-7. [Expose optional transport-neutral lifecycle events](Action_Plans/07-eventDelivery-implemented.md)
-8. [Implement scanning and outage recovery](Action_Plans/08-scanningAndRecovery-implemented.md)
-9. [Implement optimization, cleanup and storage migration](Action_Plans/09-mediaAndOperations-implemented.md)
-10. [Prove independent adoption and prepare NuGet publication](Action_Plans/10-adoptionAndRelease-implemented.md)
-
-## Design and release review
-
-Evaluate the API through three clean consumers: a console app with no events, a web host with transactional attachments, and a worker with an event handler it owns. Verify supported combinations with real stores, inject failures at storage/database boundaries and publish measured performance conditions. Track the scope by F01–F12 and the matching plan criteria. Package IDs, adapter versions and benchmark baselines remain implementation checks.
+Use the host's structured `ILogger<T>` for one read log and mutation entry and completion. Disable FilePorter logging with `EnableLogging(false)`. File IDs and session IDs may appear in logs. Credentials, hashes, tokens, signed URLs and content are excluded.

@@ -1,35 +1,59 @@
 # FilePorter
 
-A .NET 10 SDK for file metadata and object storage. The package family separates the core contracts from storage, processing and database integrations.
+FilePorter is a .NET 10 SDK for private file storage. A file has a logical ID scoped to its owner. Your application stores that ID alongside its own business records and controls who may access or delete it.
 
-- `FilePorter` provides the SDK and its portable contracts.
-- `FilePorter.Storage.S3`, `FilePorter.Storage.MinIo` and `FilePorter.Storage.SeaweedFs` provide object storage.
-- `FilePorter.Processing.ClamAv` provides optional [scanning and recovery](Docs/scanning.md).
-- `FilePorter.Persistence.SqlServer`, `FilePorter.Persistence.MySql`, `FilePorter.Persistence.PostgreSql` and `FilePorter.Persistence.Sqlite` provide relational metadata. See [the adapter guide](Docs/relational-providers.md).
-- `FilePorter.Persistence.MongoDb` provides document metadata. See [the MongoDB guide](Docs/mongodb-provider.md).
-- `FilePorter.AspNetCore` provides optional HTTP bindings. See [access and references](Docs/file-access.md).
-- `FilePorter.Processing.Media` provides optional native [media optimization](Docs/operations.md).
-
-## Start with SQLite and S3
-
-Install the two required adapters. Their dependencies supply the core SDK.
+## Install
 
 ```sh
 dotnet add package FilePorter.Persistence.Sqlite --prerelease
 dotnet add package FilePorter.Storage.S3 --prerelease
+dotnet add package Microsoft.Extensions.DependencyInjection
 ```
+
+## Quickstart
+
+Pass an already configured S3 client and a private bucket. Register your implementation of `IFileAccessPolicy` and supply the authenticated subject and owner scope from your application.
 
 ```csharp
-services.AddFileManager(files => files
-    .UseSqlite("Data Source=files.db")
-    .UseS3(new S3Options { BucketName = "my-private-files", Region = "us-east-1" })
-    .UseAuthorization<AppFilePolicy>()
-    .ConfigureUploads(options => options.Purposes.Add(
-        "document", new(10_000_000, new HashSet<string> { "application/pdf" }))));
+using Amazon.S3;
+using FileManager;
+using FileManager.Application.Contracts;
+using FileManager.Application.Contracts.Uploads;
+using FileManager.Application.Interfaces;
+using FileManager.Persistence.Sqlite;
+using FileManager.Storage.S3;
+using Microsoft.Extensions.DependencyInjection;
+
+static async Task<Guid> StoreInvoiceAsync<TPolicy>(
+    IAmazonS3 s3Client, FileActor actor, string retryKey, Stream pdf)
+    where TPolicy : class, IFileAccessPolicy
+{
+    var services = new ServiceCollection();
+    services.AddFilePorter(options => options
+        .UseSqlite("Data Source=files.db")
+        .UseS3(s3Client, bucketName: "private-files")
+        .UseAuthorization<TPolicy>()
+        .ConfigureUploads(upload =>
+            upload.Purposes.Add("invoice", new(10_000_000, new HashSet<string> { "application/pdf" })))
+        .EnableLogging(false));
+
+    await using var container = services.BuildServiceProvider();
+    await container.InitializeFilePorterAsync();
+    await using var scope = container.CreateAsyncScope();
+    var files = scope.ServiceProvider.GetRequiredService<IFileService>();
+    var uploaded = await files.UploadAsync(actor,
+        new StreamUpload(retryKey, "invoice", "invoice.pdf", pdf, new("application/pdf")));
+
+    return uploaded.FileId;
+}
 ```
 
-Implement `IFileAccessPolicy` in the host, apply the metadata migration, and provision a private bucket. The AWS SDK resolves credentials from the environment, profile or workload identity. The [console quickstart](Samples/Adoption/Console/Program.cs) shows a complete upload and download using environment variables.
+Record the returned ID in the host transaction that saves the invoice. Before requesting deletion, check whether any host records still retain the ID.
 
-See [adoption and release verification](Docs/adoption-and-release.md), [lifecycle event delivery](Docs/events.md) and [the API baseline](Docs/public-api.md) for the compatibility and packaging details and [the specification](Docs/source.md) for the release behavior.
+## Guides
 
-Run `dotnet test` locally. The ASP.NET Core sample runs with `dotnet run --project Samples/FileManager.Sample` or `docker compose up --build`. Configure its S3 connection under `FileManager:S3` and use the `/health` and `/health/storage` endpoints to check the running host.
+- [Public operations and host-owned references](Docs/public-api.md)
+- [Provider setup and three-object catalog](Docs/providers.md)
+- [Scanning, optimization and logging](Docs/processing.md)
+- [Release and adoption verification](Docs/release-notes.md)
+- [Behavior specification and F01–F12 checks](Docs/source.md)

@@ -8,6 +8,19 @@ internal sealed class UploadValidation(FileUploadOptions options)
 {
     private readonly UploadContentValidator _content = new();
     private readonly UploadNameValidator _name = new();
+    private readonly UploadIntentValidator _intent = new();
+
+    internal void ValidateIntent(string key, string name, string? title, UploadContent? main, UploadContent? thumbnail,
+        string purpose)
+    {
+        Demand(_intent.Validate((key, title, main is not null || thumbnail is not null)));
+        ValidateName(name, title);
+        var policy = GetPurpose(purpose);
+        if (main is not null)
+            ValidateContent(main, policy);
+        if (thumbnail is not null)
+            ValidateContent(thumbnail, policy);
+    }
 
     internal UploadPurpose GetPurpose(string purpose)
     {
@@ -40,6 +53,6 @@ internal sealed class UploadValidation(FileUploadOptions options)
     private static void Demand(FluentValidation.Results.ValidationResult validation)
     {
         if (validation.Errors.FirstOrDefault() is { } failure)
-            throw new FileOperationException(Enum.Parse<FileError>(failure.ErrorCode));
+            throw new FileOperationException(Enum.TryParse<FileError>(failure.ErrorCode, out var error) ? error : FileError.InvalidUpload);
     }
 }

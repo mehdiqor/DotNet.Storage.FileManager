@@ -1,4 +1,4 @@
-using FileManager.Infrastructure.Repositories;
+using FileManager.Domain.Enums;
 
 namespace FileManager.Application.Contracts.Uploads;
 

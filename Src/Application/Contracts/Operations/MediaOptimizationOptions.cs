@@ -6,8 +6,4 @@ public sealed record MediaOptimizationOptions(
     double MinimumSavings = 0.1,
     int ConcurrentJobs = 2,
     TimeSpan? JobTimeout = null,
-    TimeZoneInfo? TimeZone = null,
-    TimeOnly? Start = null,
-    TimeOnly? End = null,
-    IReadOnlyCollection<MediaConversion>? Conversions = null,
-    TimeSpan? PollInterval = null);
+    IReadOnlyCollection<MediaConversion>? Conversions = null);

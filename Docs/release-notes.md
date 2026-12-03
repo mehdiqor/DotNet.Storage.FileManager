@@ -1,9 +1,16 @@
-# 2.0.0-preview.2
+# Compact release and verification
 
-The public NuGet family uses the `FilePorter` prefix. Assemblies and C# namespaces retain their `FileManager` names. Update local preview package references to the `FilePorter` family.
+The compact catalog is a fresh-install release. Hosts replacing the preview SDK need a new catalog prefix and their own data migration process. FilePorter exposes `IFileService` and typed DI. Business attachments, events and migrations across object stores belong to the host. A host that needs HTTP endpoints implements its own routing and response mapping.
 
-This preview adds streamed creation and replacement for main and thumbnail content, direct session status and cancellation, and typed S3 configuration. The media worker supports opt-in automatic processing and purpose-specific conversion. Transactional attachment fencing prevents independently committed replacement sets from merging. Indexed metadata queries support status, references, storage keys, digests and batch IDs.
+## Local verification
 
-Run the relational schema migration to version 6 or MongoDB migration to version 3 before serving traffic. The migrations retain logical IDs and backfill the new lookup indexes from stored records. Keep storage locations registered while older representations or staging sessions remain reachable.
+```sh
+dotnet test FilePorter.sln
+dotnet pack FilePorter.sln -c Release -o /tmp/fileporter-feed
+python3 Scripts/inspect-packages.py /tmp/fileporter-feed
+Scripts/verify-adoption.sh /tmp/fileporter-feed http://localhost:9000 access-key secret-key
+```
 
-For a new host, see [public API](public-api.md), [operations](operations.md) and [historical import](historical-import.md). Packages include MIT metadata, the license text, XML documentation, repository provenance, and a separate symbol package. This is a local release candidate.
+The test suite always runs SQLite. Provide dedicated test endpoints through `FILEPORTER_TEST_POSTGRESQL`, `FILEPORTER_TEST_MYSQL`, `FILEPORTER_TEST_SQLSERVER` and `FILEPORTER_TEST_MONGODB` to run the same conformance cases on the other engines. MongoDB needs a replica set. The tests create uniquely prefixed temporary catalogs and clean them up afterward. These variables configure tests only.
+
+The adoption script builds an isolated console consumer from packed NuGet packages and exercises SQLite and an S3-compatible test store. It creates a private test bucket. Use a disposable storage deployment with permissions for bucket creation and object cleanup.

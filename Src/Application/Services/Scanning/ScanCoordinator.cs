@@ -1,14 +1,13 @@
+using FileManager.Domain.Entities;
 using FileManager.Application.Contracts;
 using FileManager.Application.Contracts.Scanning;
 using FileManager.Application.Interfaces;
-using FileManager.Infrastructure.Repositories;
 
 namespace FileManager.Application.Services.Scanning;
 
 internal sealed class ScanCoordinator(TimeProvider clock, FileScanningOptions? options = null,
     IVirusScanningService? scanner = null)
 {
-    internal string? Policy => options?.Policy;
 
     internal async Task<BlobScan?> ScanAsync(Stream content, string name, CancellationToken ct)
     {
@@ -23,7 +22,7 @@ internal sealed class ScanCoordinator(TimeProvider clock, FileScanningOptions? o
                 result = await scanner.ScanAsync(content, name, ct);
             }
             catch (Exception exception) when (!ct.IsCancellationRequested &&
-                exception is IOException or System.Net.Sockets.SocketException or TimeoutException or OperationCanceledException)
+                exception is IOException or HttpRequestException or System.Net.Sockets.SocketException or TimeoutException or OperationCanceledException)
             {
                 // Transport failures leave a durable job.
             }

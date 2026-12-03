@@ -10,12 +10,6 @@ public interface IObjectStorage
 
     bool SupportsPrivateLinks { get; }
 
-    Task EnsureBucketAsync(
-        CancellationToken cancellationToken = default);
-
-    Task<bool> HealthAsync(
-        CancellationToken cancellationToken = default);
-
     Task<StoredObject?> StatAsync(
         string key,
         CancellationToken cancellationToken = default,
@@ -29,29 +23,21 @@ public interface IObjectStorage
         string mediaType,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Opens a streaming response. The caller must dispose the returned value.</summary>
+    /// <summary>Opens a streaming response. If supplied, enforce the expected object version and ETag.
+    /// The caller must dispose the returned value.</summary>
     Task<StorageRead> OpenAsync(
         string key,
         ObjectRange? range = null,
         StoredObject? expected = null,
         CancellationToken cancellationToken = default);
 
-    Task CopyAsync(
-        string sourceKey,
-        string destinationKey,
-        CancellationToken cancellationToken = default);
-
     Task DeleteAsync(
         string key,
         CancellationToken cancellationToken = default);
 
-    Task DeleteManyAsync(
-        IReadOnlyCollection<string> keys,
-        CancellationToken cancellationToken = default);
-
-    IAsyncEnumerable<ObjectEntry> ListAsync(
-        string prefix,
-        CancellationToken cancellationToken = default);
+    /// <summary>Removes all versions for an exact, SDK-owned key.</summary>
+    async Task PurgeAsync(string key, CancellationToken cancellationToken = default) =>
+        await DeleteAsync(key, cancellationToken);
 
     /// <summary>Issues a private link with a provider-enforced lifetime, if supported.</summary>
     Task<Uri> SignAsync(
@@ -72,10 +58,4 @@ public interface IObjectStorage
         string? versionId = null) =>
         await SignAsync(
             key, ObjectLinkAccess.Read, expiresAt, cancellationToken: cancellationToken, versionId: versionId);
-
-    /// <summary>Removes the exact verified object version when the provider versioned it.</summary>
-    Task DeleteVersionAsync(
-        string key,
-        string versionId,
-        CancellationToken cancellationToken = default);
 }

@@ -3,6 +3,6 @@
     <Description>Shared ADO.NET metadata persistence for FileManager.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Src/FileManager.csproj" />
+    <ProjectReference Include="../../Src/FilePorter.csproj" />
   </ItemGroup>
 </Project>

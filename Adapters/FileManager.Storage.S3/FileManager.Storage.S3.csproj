@@ -3,9 +3,7 @@
     <Description>S3 integration for FileManager.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Src/FileManager.csproj" />
+    <ProjectReference Include="../../Src/FilePorter.csproj" />
     <PackageReference Include="AWSSDK.S3" Version="4.0.16" />
-    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.14" />
   </ItemGroup>
 </Project>

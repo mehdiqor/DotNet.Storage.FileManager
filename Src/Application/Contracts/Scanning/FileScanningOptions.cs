@@ -1,4 +1,4 @@
-namespace FileManager.Application.Contracts.Scanning;
+namespace FilePorter.Application.Contracts.Scanning;
 
 public sealed record FileScanningOptions(string Policy, TimeSpan? PollInterval = null, TimeSpan? Lease = null)
 {

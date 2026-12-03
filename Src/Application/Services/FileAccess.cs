@@ -1,10 +1,10 @@
-using FileManager.Application.Contracts;
-using FileManager.Application.Interfaces;
-using FileManager.Domain.Entities;
-using FileManager.Domain.Enums;
-using FileManager.Domain.Exceptions;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Interfaces;
+using FilePorter.Domain.Entities;
+using FilePorter.Domain.Enums;
+using FilePorter.Domain.Exceptions;
 
-namespace FileManager.Application.Services;
+namespace FilePorter.Application.Services;
 
 internal sealed class FileAccess(IFileAccessPolicy policy, IMetadataStore metadata)
 {

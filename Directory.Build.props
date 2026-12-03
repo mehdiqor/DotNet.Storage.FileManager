@@ -24,9 +24,4 @@
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
-  <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="/" />
-    <None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="/" />
-    <None Include="$(MSBuildThisFileDirectory)Docs/*.md" Exclude="$(MSBuildThisFileDirectory)Docs/Simplify FilePorter metadata.md" Pack="true" PackagePath="Docs/" />
-  </ItemGroup>
 </Project>

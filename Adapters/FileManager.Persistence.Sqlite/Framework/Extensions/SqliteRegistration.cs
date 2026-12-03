@@ -1,7 +1,10 @@
-using FileManager.Persistence.Relational;
+using FileManager.Persistence.Relational.Framework.Extensions;
+using FileManager.Persistence.Relational.Infrastructure.Data;
+using FileManager.Persistence.Sqlite.Infrastructure.Data;
+using FilePorter.Framework.Extensions;
 using Microsoft.Data.Sqlite;
 
-namespace FileManager.Persistence.Sqlite;
+namespace FileManager.Persistence.Sqlite.Framework.Extensions;
 
 /// <summary>Configures Sqlite metadata persistence.</summary>
 public static class SqliteRegistration

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
+using FileManager.Processing.Media.Application.Contracts;
 
-namespace FileManager.Processing.Media;
+namespace FileManager.Processing.Media.Infrastructure.Services;
 
 internal sealed class Mp4Optimizer(NativeMediaOptions options)
     : NativeMediaOptimizer(options, "video/mp4", "mp4", "video/mp4", "mp4")

@@ -1,6 +1,6 @@
-using FileManager.Application.Contracts;
+using FilePorter.Application.Contracts;
 
-namespace FileManager.Application.Interfaces;
+namespace FilePorter.Application.Interfaces;
 
 /// <summary>Scans an immutable stream from its current position. The caller retains stream ownership.</summary>
 public interface IVirusScanningService

@@ -1,8 +1,8 @@
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Application.Validators.Uploads;
-using FileManager.Domain.Exceptions;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Validators.Uploads;
+using FilePorter.Domain.Exceptions;
 
-namespace FileManager.Application.Services.Uploads;
+namespace FilePorter.Application.Services.Uploads;
 
 internal sealed class UploadValidation(FileUploadOptions options)
 {

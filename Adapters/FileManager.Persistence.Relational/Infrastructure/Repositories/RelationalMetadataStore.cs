@@ -1,16 +1,17 @@
-using FileManager.Application.Interfaces;
 using System.Data;
 using System.Data.Common;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using FileManager.Domain.Entities;
-using FileManager.Domain.Enums;
-using static FileManager.Persistence.Relational.RelationalCommands;
+using FileManager.Persistence.Relational.Infrastructure.Migrations;
+using FilePorter.Application.Interfaces;
+using FilePorter.Domain.Entities;
+using FilePorter.Domain.Enums;
+using static FileManager.Persistence.Relational.Infrastructure.Data.RelationalCommands;
 
-namespace FileManager.Persistence.Relational;
+namespace FileManager.Persistence.Relational.Infrastructure.Repositories;
 
-internal sealed class RelationalMetadataStore(RelationalSettings settings, Func<DbConnection> connectionFactory,
+internal sealed class RelationalMetadataStore(Data.RelationalSettings settings, Func<DbConnection> connectionFactory,
     bool ownsConnection) : IMetadataStore
 {
     private string Files => settings.Table("files");

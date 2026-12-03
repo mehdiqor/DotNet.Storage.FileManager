@@ -1,5 +1,5 @@
-using FileManager.Application.Interfaces;
-using FileManager.Domain.Entities;
+using FilePorter.Application.Interfaces;
+using FilePorter.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FileManager.Tests.Compact;

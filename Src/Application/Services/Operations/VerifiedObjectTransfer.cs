@@ -1,13 +1,13 @@
 using System.Buffers;
 using System.Security.Cryptography;
-using FileManager.Application.Contracts;
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Application.Interfaces;
-using FileManager.Application.Services.Uploads;
-using FileManager.Domain.Exceptions;
-using FileManager.Domain.Entities;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Interfaces;
+using FilePorter.Application.Services.Uploads;
+using FilePorter.Domain.Entities;
+using FilePorter.Domain.Exceptions;
 
-namespace FileManager.Application.Services.Operations;
+namespace FilePorter.Application.Services.Operations;
 
 internal sealed class VerifiedObjectTransfer(UploadSpool spool)
 {

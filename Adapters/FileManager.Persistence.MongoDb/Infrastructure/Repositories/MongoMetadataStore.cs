@@ -1,11 +1,12 @@
-using FileManager.Application.Interfaces;
 using System.Text.Json;
-using FileManager.Domain.Entities;
-using FileManager.Domain.Enums;
+using FileManager.Persistence.MongoDb.Infrastructure.Data;
+using FilePorter.Application.Interfaces;
+using FilePorter.Domain.Entities;
+using FilePorter.Domain.Enums;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace FileManager.Persistence.MongoDb;
+namespace FileManager.Persistence.MongoDb.Infrastructure.Repositories;
 
 internal sealed class MongoMetadataStore(IMongoClient client, string databaseName, MongoDbMetadataOptions options) : IMetadataStore
 {

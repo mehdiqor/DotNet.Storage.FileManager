@@ -1,7 +1,7 @@
-using FileManager.Application.Contracts;
-using FileManager.Application.Interfaces;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Interfaces;
 
-namespace FileManager.Application.Services;
+namespace FilePorter.Application.Services;
 
 internal sealed class DenyFileAccess : IFileAccessPolicy
 {

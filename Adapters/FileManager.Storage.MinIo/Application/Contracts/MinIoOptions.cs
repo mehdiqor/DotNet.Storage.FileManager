@@ -1,4 +1,4 @@
-namespace FileManager.Storage.MinIo;
+namespace FileManager.Storage.MinIo.Application.Contracts;
 
 /// <summary>
 /// Configuration options for MinIO storage provider.

@@ -1,6 +1,6 @@
-using FileManager.Domain.Enums;
+using FilePorter.Domain.Enums;
 
-namespace FileManager.Application.Contracts;
+namespace FilePorter.Application.Contracts;
 
 public sealed record FileAuthorizationRequest(
     FileActor Actor,

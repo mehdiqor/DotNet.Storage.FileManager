@@ -1,9 +1,9 @@
 using System.Buffers;
 using System.Security.Cryptography;
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Domain.Exceptions;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Domain.Exceptions;
 
-namespace FileManager.Application.Services.Uploads;
+namespace FilePorter.Application.Services.Uploads;
 
 internal sealed class UploadSpool(FileUploadOptions options)
 {

@@ -1,14 +1,13 @@
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Application.Contracts.Files;
-using FileManager.Application.Contracts.Operations;
-using FileManager.Application.Contracts.Scanning;
-using FileManager.Application.Interfaces;
-using FileManager.Application.Interfaces.Operations;
-using FileManager.Application.Services.Operations;
-using FileManager.Application.Services.Uploads;
+using FilePorter.Application.Contracts.Files;
+using FilePorter.Application.Contracts.Operations;
+using FilePorter.Application.Contracts.Scanning;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Interfaces;
+using FilePorter.Application.Interfaces.Operations;
+using FilePorter.Application.Services.Operations;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace FileManager;
+namespace FilePorter.Framework.Extensions;
 
 public sealed class FilePorterBuilder
 {

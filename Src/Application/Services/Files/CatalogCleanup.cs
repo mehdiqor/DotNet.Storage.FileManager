@@ -1,10 +1,10 @@
-using FileManager.Application.Interfaces;
-using FileManager.Application.Services.Uploads;
-using FileManager.Domain.Entities;
-using FileManager.Domain.Enums;
-using FileManager.Domain.Exceptions;
+using FilePorter.Application.Interfaces;
+using FilePorter.Application.Services.Uploads;
+using FilePorter.Domain.Entities;
+using FilePorter.Domain.Enums;
+using FilePorter.Domain.Exceptions;
 
-namespace FileManager.Application.Services.Files;
+namespace FilePorter.Application.Services.Files;
 
 internal sealed class CatalogCleanup(IMetadataStore metadata, IObjectStorage storage, TimeProvider clock)
 {

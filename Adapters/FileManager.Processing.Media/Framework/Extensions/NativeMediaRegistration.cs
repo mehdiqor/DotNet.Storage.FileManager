@@ -1,7 +1,10 @@
-using FileManager.Application.Contracts.Operations;
+using FileManager.Processing.Media.Application.Contracts;
+using FileManager.Processing.Media.Infrastructure.Services;
+using FilePorter.Application.Contracts.Operations;
+using FilePorter.Framework.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace FileManager.Processing.Media;
+namespace FileManager.Processing.Media.Framework.Extensions;
 
 /// <summary>Registers native format handlers through the FilePorter builder.</summary>
 public static class NativeMediaRegistration

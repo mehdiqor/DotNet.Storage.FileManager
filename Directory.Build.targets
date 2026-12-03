@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);IncludeFilePorterPackageDocumentation</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+  <Target Name="IncludeFilePorterPackageDocumentation">
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="$(MSBuildThisFileDirectory)README.md" PackagePath="README.md" />
+      <TfmSpecificPackageFile Include="$(MSBuildThisFileDirectory)LICENSE" PackagePath="/" />
+      <TfmSpecificPackageFile Include="$(MSBuildThisFileDirectory)Docs/*.md"
+                              Exclude="$(MSBuildThisFileDirectory)Docs/Simplify FilePorter metadata.md"
+                              PackagePath="Docs/" />
+    </ItemGroup>
+  </Target>
+</Project>

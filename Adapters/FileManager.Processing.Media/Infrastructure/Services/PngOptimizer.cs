@@ -1,7 +1,8 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using FileManager.Processing.Media.Application.Contracts;
 
-namespace FileManager.Processing.Media;
+namespace FileManager.Processing.Media.Infrastructure.Services;
 
 internal sealed class PngOptimizer(NativeMediaOptions options)
     : NativeMediaOptimizer(options, "image/png", "png", "image/png", "png")

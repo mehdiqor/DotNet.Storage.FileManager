@@ -1,6 +1,6 @@
-using FileManager.Application.Contracts.Files;
+using FilePorter.Application.Contracts.Files;
 
-namespace FileManager.Framework.Extensions;
+namespace FilePorter.Framework.Extensions;
 
 internal static class FilePageExtensions
 {

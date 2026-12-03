@@ -1,7 +1,7 @@
 using System.Data;
 using System.Data.Common;
 
-namespace FileManager.Persistence.Relational;
+namespace FileManager.Persistence.Relational.Infrastructure.Data;
 
 /// <summary>Database-specific SQL and expected native errors for a relational adapter.</summary>
 public abstract class RelationalDialect

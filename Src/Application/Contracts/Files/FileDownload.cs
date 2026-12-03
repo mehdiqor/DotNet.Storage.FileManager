@@ -1,6 +1,4 @@
-using FileManager.Application.Contracts;
-
-namespace FileManager.Application.Contracts.Files;
+namespace FilePorter.Application.Contracts.Files;
 
 /// <summary>Owns the storage response. Dispose after reading or forwarding the content.</summary>
 public sealed class FileDownload : IAsyncDisposable

@@ -1,15 +1,15 @@
-using FileManager.Application.Contracts;
-using FileManager.Application.Contracts.Files;
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Application.Interfaces;
-using FileManager.Application.Services.Files;
-using FileManager.Application.Services.Uploads;
-using FileManager.Domain.Entities;
-using FileManager.Domain.Enums;
-using FileManager.Domain.Exceptions;
-using FileManager.Framework.Extensions;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Contracts.Files;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Interfaces;
+using FilePorter.Application.Services.Files;
+using FilePorter.Application.Services.Uploads;
+using FilePorter.Domain.Entities;
+using FilePorter.Domain.Enums;
+using FilePorter.Domain.Exceptions;
+using FilePorter.Framework.Extensions;
 
-namespace FileManager.Application.Services;
+namespace FilePorter.Application.Services;
 
 internal sealed class FileService(IMetadataStore metadata, IObjectStorage storage, FileAccess access,
     StreamUploads streams, SessionCatalog sessions, UploadFinalizer finalizer, UploadValidation validation,

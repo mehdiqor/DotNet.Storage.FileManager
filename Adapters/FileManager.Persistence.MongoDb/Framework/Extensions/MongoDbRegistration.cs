@@ -1,9 +1,12 @@
-using FileManager.Application.Interfaces;
 using System.Text.RegularExpressions;
+using FileManager.Persistence.MongoDb.Infrastructure.Data;
+using FileManager.Persistence.MongoDb.Infrastructure.Repositories;
+using FilePorter.Application.Interfaces;
+using FilePorter.Framework.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Driver;
 
-namespace FileManager.Persistence.MongoDb;
+namespace FileManager.Persistence.MongoDb.Framework.Extensions;
 
 public static partial class MongoDbRegistration
 {

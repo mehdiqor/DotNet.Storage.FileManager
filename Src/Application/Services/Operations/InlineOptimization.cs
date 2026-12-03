@@ -1,10 +1,10 @@
-using FileManager.Application.Contracts.Operations;
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Application.Interfaces.Operations;
-using FileManager.Application.Services.Uploads;
-using FileManager.Domain.Exceptions;
+using FilePorter.Application.Contracts.Operations;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Interfaces.Operations;
+using FilePorter.Application.Services.Uploads;
+using FilePorter.Domain.Exceptions;
 
-namespace FileManager.Application.Services.Operations;
+namespace FilePorter.Application.Services.Operations;
 
 internal sealed class InlineOptimization(UploadSpool spool, Func<string, IMediaOptimizer?> resolve,
     OptimizationLimits? limits = null)

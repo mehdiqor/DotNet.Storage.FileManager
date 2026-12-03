@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace FileManager.Framework.Extensions;
+namespace FilePorter.Framework.Extensions;
 
 internal sealed record FilePorterLogging(bool Enabled);
 

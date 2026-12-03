@@ -1,4 +1,4 @@
-namespace FileManager.Domain.Exceptions;
+namespace FilePorter.Domain.Exceptions;
 
 /// <summary>Stable codes that hosts can localize at their application boundary.</summary>
 public enum FileError

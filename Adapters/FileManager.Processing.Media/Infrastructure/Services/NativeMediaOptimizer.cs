@@ -1,8 +1,9 @@
 using System.Globalization;
-using FileManager.Application.Contracts.Operations;
-using FileManager.Application.Interfaces.Operations;
+using FileManager.Processing.Media.Application.Contracts;
+using FilePorter.Application.Contracts.Operations;
+using FilePorter.Application.Interfaces.Operations;
 
-namespace FileManager.Processing.Media;
+namespace FileManager.Processing.Media.Infrastructure.Services;
 
 internal abstract class NativeMediaOptimizer(NativeMediaOptions options, string inputType, string inputExtension,
     string outputType, string outputExtension) : IMediaOptimizer

@@ -1,9 +1,9 @@
 using System.Data;
 using System.Data.Common;
-using FileManager.Persistence.Relational;
+using FileManager.Persistence.Relational.Infrastructure.Data;
 using Microsoft.Data.Sqlite;
 
-namespace FileManager.Persistence.Sqlite;
+namespace FileManager.Persistence.Sqlite.Infrastructure.Data;
 
 internal sealed class SqliteDialect : RelationalDialect
 {

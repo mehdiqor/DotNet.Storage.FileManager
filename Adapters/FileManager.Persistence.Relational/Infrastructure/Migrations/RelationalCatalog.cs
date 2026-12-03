@@ -1,9 +1,9 @@
 using System.Data.Common;
-using static FileManager.Persistence.Relational.RelationalCommands;
+using static FileManager.Persistence.Relational.Infrastructure.Data.RelationalCommands;
 
-namespace FileManager.Persistence.Relational;
+namespace FileManager.Persistence.Relational.Infrastructure.Migrations;
 
-internal sealed class RelationalCatalog(RelationalSettings settings)
+internal sealed class RelationalCatalog(Data.RelationalSettings settings)
 {
     internal async Task InitializeAsync(DbConnection connection, CancellationToken ct)
     {

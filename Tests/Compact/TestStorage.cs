@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
-using FileManager.Application.Contracts;
-using FileManager.Application.Interfaces;
-using FileManager.Domain.Exceptions;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Interfaces;
+using FilePorter.Domain.Exceptions;
 
 namespace FileManager.Tests.Compact;
 

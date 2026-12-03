@@ -1,4 +1,4 @@
-namespace FileManager.Application.Contracts;
+namespace FilePorter.Application.Contracts;
 
 public enum ObjectLinkAccess
 {

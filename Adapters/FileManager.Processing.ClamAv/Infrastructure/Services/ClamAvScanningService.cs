@@ -2,10 +2,11 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Net.Sockets;
 using System.Text;
-using FileManager.Application.Contracts;
-using FileManager.Application.Interfaces;
+using FileManager.Processing.ClamAv.Application.Contracts;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Interfaces;
 
-namespace FileManager.Processing.ClamAv;
+namespace FileManager.Processing.ClamAv.Infrastructure.Services;
 
 /// <summary>Streaming ClamAV protocol client. Reads a complete NUL-terminated verdict before trusting it.</summary>
 internal sealed class ClamAvScanningService(ClamAvOptions options) : IVirusScanningService

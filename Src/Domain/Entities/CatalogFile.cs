@@ -1,8 +1,8 @@
 using System.Text.Json.Serialization;
-using FileManager.Domain.Enums;
-using FileManager.Domain.Exceptions;
+using FilePorter.Domain.Enums;
+using FilePorter.Domain.Exceptions;
 
-namespace FileManager.Domain.Entities;
+namespace FilePorter.Domain.Entities;
 
 /// <summary>Logical file and its two current representations.</summary>
 public sealed record CatalogFile

@@ -1,4 +1,4 @@
-namespace FileManager.Application.Services.Uploads;
+namespace FilePorter.Application.Services.Uploads;
 
 internal sealed class VerifiedUpload(FileStream stream, long length, string digest, Action<long> release)
     : IAsyncDisposable

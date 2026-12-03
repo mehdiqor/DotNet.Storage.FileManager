@@ -1,7 +1,10 @@
-using FileManager.Persistence.Relational;
+using FileManager.Persistence.MySql.Infrastructure.Data;
+using FileManager.Persistence.Relational.Framework.Extensions;
+using FileManager.Persistence.Relational.Infrastructure.Data;
+using FilePorter.Framework.Extensions;
 using MySqlConnector;
 
-namespace FileManager.Persistence.MySql;
+namespace FileManager.Persistence.MySql.Framework.Extensions;
 
 /// <summary>Configures MySql metadata persistence.</summary>
 public static class MySqlRegistration

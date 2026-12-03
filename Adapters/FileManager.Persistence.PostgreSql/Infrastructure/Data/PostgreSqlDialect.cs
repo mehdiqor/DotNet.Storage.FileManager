@@ -1,8 +1,8 @@
 using System.Data.Common;
-using FileManager.Persistence.Relational;
+using FileManager.Persistence.Relational.Infrastructure.Data;
 using Npgsql;
 
-namespace FileManager.Persistence.PostgreSql;
+namespace FileManager.Persistence.PostgreSql.Infrastructure.Data;
 
 internal sealed class PostgreSqlDialect : RelationalDialect
 {

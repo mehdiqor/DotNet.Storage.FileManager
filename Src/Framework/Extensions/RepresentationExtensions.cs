@@ -1,7 +1,7 @@
-using FileManager.Application.Contracts.Files;
-using FileManager.Domain.Entities;
+using FilePorter.Application.Contracts.Files;
+using FilePorter.Domain.Entities;
 
-namespace FileManager.Framework.Extensions;
+namespace FilePorter.Framework.Extensions;
 
 internal static class RepresentationExtensions
 {

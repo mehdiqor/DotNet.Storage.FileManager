@@ -1,7 +1,7 @@
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Domain.Entities;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Domain.Entities;
 
-namespace FileManager.Framework.Extensions;
+namespace FilePorter.Framework.Extensions;
 
 internal static class UploadSessionExtensions
 {

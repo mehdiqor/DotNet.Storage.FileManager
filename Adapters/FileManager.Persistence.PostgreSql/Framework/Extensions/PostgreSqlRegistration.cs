@@ -1,7 +1,10 @@
-using FileManager.Persistence.Relational;
+using FileManager.Persistence.PostgreSql.Infrastructure.Data;
+using FileManager.Persistence.Relational.Framework.Extensions;
+using FileManager.Persistence.Relational.Infrastructure.Data;
+using FilePorter.Framework.Extensions;
 using Npgsql;
 
-namespace FileManager.Persistence.PostgreSql;
+namespace FileManager.Persistence.PostgreSql.Framework.Extensions;
 
 /// <summary>Configures PostgreSql metadata persistence.</summary>
 public static class PostgreSqlRegistration

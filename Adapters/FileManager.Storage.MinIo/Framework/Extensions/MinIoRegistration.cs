@@ -1,7 +1,10 @@
 using Amazon.S3;
-using FileManager.Storage.S3;
+using FileManager.Storage.MinIo.Application.Contracts;
+using FileManager.Storage.S3.Application.Contracts;
+using FileManager.Storage.S3.Framework.Extensions;
+using FilePorter.Framework.Extensions;
 
-namespace FileManager.Storage.MinIo;
+namespace FileManager.Storage.MinIo.Framework.Extensions;
 
 public static class MinIoRegistration
 {

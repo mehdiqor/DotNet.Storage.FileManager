@@ -1,4 +1,4 @@
-namespace FileManager.Storage.SeaweedFs;
+namespace FileManager.Storage.SeaweedFs.Application.Contracts;
 
 public sealed class SeaweedFsOptions
 {

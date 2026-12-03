@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace FileManager.Application.Services.Uploads;
+namespace FilePorter.Application.Services.Uploads;
 
 internal static class IntentHash
 {

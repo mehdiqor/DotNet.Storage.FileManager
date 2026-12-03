@@ -1,4 +1,4 @@
-namespace FileManager.Application.Contracts.Uploads;
+namespace FilePorter.Application.Contracts.Uploads;
 
 public sealed record DirectUpload(
     string IdempotencyKey,

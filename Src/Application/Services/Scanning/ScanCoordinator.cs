@@ -1,9 +1,9 @@
-using FileManager.Domain.Entities;
-using FileManager.Application.Contracts;
-using FileManager.Application.Contracts.Scanning;
-using FileManager.Application.Interfaces;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Contracts.Scanning;
+using FilePorter.Application.Interfaces;
+using FilePorter.Domain.Entities;
 
-namespace FileManager.Application.Services.Scanning;
+namespace FilePorter.Application.Services.Scanning;
 
 internal sealed class ScanCoordinator(TimeProvider clock, FileScanningOptions? options = null,
     IVirusScanningService? scanner = null)

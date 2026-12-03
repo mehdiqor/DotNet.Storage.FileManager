@@ -1,6 +1,6 @@
 using System.Collections.Frozen;
 
-namespace FileManager.Application.Services.Uploads;
+namespace FilePorter.Application.Services.Uploads;
 
 internal static class MediaFormatCatalog
 {

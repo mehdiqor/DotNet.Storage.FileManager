@@ -1,8 +1,11 @@
 using Amazon.S3;
-using FileManager.Application.Interfaces;
+using FileManager.Storage.S3.Application.Contracts;
+using FileManager.Storage.S3.Infrastructure.Services;
+using FilePorter.Application.Interfaces;
+using FilePorter.Framework.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace FileManager.Storage.S3;
+namespace FileManager.Storage.S3.Framework.Extensions;
 
 public static class S3Registration
 {

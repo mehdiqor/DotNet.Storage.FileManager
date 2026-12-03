@@ -1,8 +1,8 @@
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Domain.Exceptions;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Domain.Exceptions;
 using FluentValidation;
 
-namespace FileManager.Application.Validators.Uploads;
+namespace FilePorter.Application.Validators.Uploads;
 
 internal sealed class UploadContentValidator : AbstractValidator<UploadContent>
 {

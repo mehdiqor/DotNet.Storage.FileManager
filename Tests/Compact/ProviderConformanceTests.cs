@@ -1,10 +1,11 @@
 using System.Security.Cryptography;
-using FileManager.Application.Contracts;
-using FileManager.Application.Contracts.Operations;
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Application.Interfaces;
-using FileManager.Domain.Enums;
-using FileManager.Domain.Exceptions;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Contracts.Operations;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Interfaces;
+using FilePorter.Domain.Enums;
+using FilePorter.Domain.Exceptions;
+using FilePorter.Framework.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Xunit;

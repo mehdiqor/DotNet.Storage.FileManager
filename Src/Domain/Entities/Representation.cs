@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using FileManager.Application.Contracts;
+using FilePorter.Application.Contracts;
 
-namespace FileManager.Domain.Entities;
+namespace FilePorter.Domain.Entities;
 
 public sealed record Representation
 {

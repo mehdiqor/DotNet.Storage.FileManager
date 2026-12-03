@@ -1,10 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
-using FileManager.Application.Contracts;
-using FileManager.Application.Interfaces;
-using FileManager.Domain.Exceptions;
+using FileManager.Storage.SeaweedFs.Application.Contracts;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Interfaces;
+using FilePorter.Domain.Exceptions;
 
-namespace FileManager.Storage.SeaweedFs;
+namespace FileManager.Storage.SeaweedFs.Infrastructure.Services;
 
 /// <summary>Server-side file access through the private SeaweedFS filer.</summary>
 internal sealed class SeaweedFsService : IObjectStorage, IDisposable

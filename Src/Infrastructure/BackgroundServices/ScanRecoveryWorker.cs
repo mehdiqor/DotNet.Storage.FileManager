@@ -1,10 +1,10 @@
-using FileManager.Application.Contracts.Scanning;
-using FileManager.Application.Services.Scanning;
-using FileManager.Framework.Extensions;
+using FilePorter.Application.Contracts.Scanning;
+using FilePorter.Application.Services.Scanning;
+using FilePorter.Framework.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-namespace FileManager.Infrastructure.BackgroundServices;
+namespace FilePorter.Infrastructure.BackgroundServices;
 
 internal sealed class ScanRecoveryWorker(IServiceScopeFactory scopes, FileScanningOptions options, TimeProvider clock,
     FilePorterLog<ScanRecoveryWorker> log) : BackgroundService

@@ -3,11 +3,12 @@ using Amazon;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
-using FileManager.Application.Contracts;
-using FileManager.Application.Interfaces;
-using FileManager.Domain.Exceptions;
+using FileManager.Storage.S3.Application.Contracts;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Interfaces;
+using FilePorter.Domain.Exceptions;
 
-namespace FileManager.Storage.S3;
+namespace FileManager.Storage.S3.Infrastructure.Services;
 
 /// <summary>Streaming implementation of the S3 protocol, including compatible gateways.</summary>
 internal sealed class S3Service : IObjectStorage, IDisposable

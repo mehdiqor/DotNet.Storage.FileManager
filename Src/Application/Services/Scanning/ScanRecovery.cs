@@ -1,13 +1,13 @@
-using FileManager.Application.Contracts;
-using FileManager.Application.Contracts.Scanning;
-using FileManager.Application.Interfaces;
-using FileManager.Application.Services.Operations;
-using FileManager.Domain.Entities;
-using FileManager.Domain.Enums;
-using FileManager.Domain.Exceptions;
-using FileManager.Framework.Extensions;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Contracts.Scanning;
+using FilePorter.Application.Interfaces;
+using FilePorter.Application.Services.Operations;
+using FilePorter.Domain.Entities;
+using FilePorter.Domain.Enums;
+using FilePorter.Domain.Exceptions;
+using FilePorter.Framework.Extensions;
 
-namespace FileManager.Application.Services.Scanning;
+namespace FilePorter.Application.Services.Scanning;
 
 internal sealed class ScanRecovery(IMetadataStore metadata, IObjectStorage storage, ScanCoordinator scanner,
     VerifiedObjectTransfer transfer, FileScanningOptions options, TimeProvider clock, FilePorterLog<ScanRecovery> log)

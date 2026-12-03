@@ -1,19 +1,19 @@
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Application.Contracts.Files;
-using FileManager.Application.Contracts.Scanning;
-using FileManager.Application.Interfaces;
-using FileManager.Application.Interfaces.Operations;
-using FileManager.Application.Services;
-using FileManager.Application.Services.Files;
-using FileManager.Application.Services.Operations;
-using FileManager.Application.Services.Scanning;
-using FileManager.Application.Services.Uploads;
-using FileManager.Framework.Extensions;
-using FileManager.Infrastructure.BackgroundServices;
+using FilePorter.Application.Contracts.Files;
+using FilePorter.Application.Contracts.Scanning;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Interfaces;
+using FilePorter.Application.Interfaces.Operations;
+using FilePorter.Application.Services;
+using FilePorter.Application.Services.Files;
+using FilePorter.Application.Services.Operations;
+using FilePorter.Application.Services.Scanning;
+using FilePorter.Application.Services.Uploads;
+using FilePorter.Infrastructure.BackgroundServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using FileAccess = FilePorter.Application.Services.FileAccess;
 
-namespace FileManager;
+namespace FilePorter.Framework.Extensions;
 
 public static class FilePorterRegistration
 {
@@ -39,7 +39,7 @@ public static class FilePorterRegistration
             services.TryAddSingleton<IFileAccessPolicy, DenyFileAccess>();
             services.AddSingleton<UploadSpool>();
             services.AddSingleton<UploadValidation>();
-            services.AddScoped<FileManager.Application.Services.FileAccess>();
+            services.AddScoped<FileAccess>();
             services.AddScoped<SessionCatalog>();
             services.AddScoped<UploadFinalizer>();
             services.AddScoped<StreamUploads>();

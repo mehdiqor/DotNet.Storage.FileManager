@@ -1,8 +1,11 @@
-using FileManager.Application.Contracts.Scanning;
-using FileManager.Application.Interfaces;
+using FileManager.Processing.ClamAv.Application.Contracts;
+using FileManager.Processing.ClamAv.Infrastructure.Services;
+using FilePorter.Application.Contracts.Scanning;
+using FilePorter.Application.Interfaces;
+using FilePorter.Framework.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace FileManager.Processing.ClamAv;
+namespace FileManager.Processing.ClamAv.Framework.Extensions;
 
 public static class ClamAvRegistration
 {

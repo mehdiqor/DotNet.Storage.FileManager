@@ -1,4 +1,4 @@
-namespace FileManager.Processing.Media;
+namespace FileManager.Processing.Media.Application.Contracts;
 
 /// <summary>Sets executable paths and resource limits for native format handlers.</summary>
 public sealed record NativeMediaOptions(

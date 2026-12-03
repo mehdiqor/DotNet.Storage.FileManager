@@ -1,14 +1,14 @@
-using FileManager.Application.Contracts.Files;
-using FileManager.Application.Contracts;
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Application.Interfaces;
-using FileManager.Application.Services.Operations;
-using FileManager.Application.Services.Scanning;
-using FileManager.Domain.Entities;
-using FileManager.Domain.Exceptions;
-using FileManager.Framework.Extensions;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Contracts.Files;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Interfaces;
+using FilePorter.Application.Services.Operations;
+using FilePorter.Application.Services.Scanning;
+using FilePorter.Domain.Entities;
+using FilePorter.Domain.Exceptions;
+using FilePorter.Framework.Extensions;
 
-namespace FileManager.Application.Services.Uploads;
+namespace FilePorter.Application.Services.Uploads;
 
 internal sealed class UploadFinalizer(IMetadataStore metadata, IObjectStorage storage, UploadValidation validation,
     UploadSpool spool, InlineOptimization optimizer, ScanCoordinator scanner, VerifiedObjectTransfer transfer,

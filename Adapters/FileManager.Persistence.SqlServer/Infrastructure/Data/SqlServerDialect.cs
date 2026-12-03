@@ -1,8 +1,8 @@
 using System.Data.Common;
-using FileManager.Persistence.Relational;
+using FileManager.Persistence.Relational.Infrastructure.Data;
 using Microsoft.Data.SqlClient;
 
-namespace FileManager.Persistence.SqlServer;
+namespace FileManager.Persistence.SqlServer.Infrastructure.Data;
 
 internal sealed class SqlServerDialect : RelationalDialect
 {

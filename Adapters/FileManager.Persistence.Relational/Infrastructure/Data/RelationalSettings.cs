@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace FileManager.Persistence.Relational;
+namespace FileManager.Persistence.Relational.Infrastructure.Data;
 
 internal sealed partial class RelationalSettings
 {

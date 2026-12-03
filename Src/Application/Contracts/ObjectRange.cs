@@ -1,4 +1,4 @@
-namespace FileManager.Application.Contracts;
+namespace FilePorter.Application.Contracts;
 
 public readonly record struct ObjectRange(long Start, long End)
 {

@@ -1,6 +1,6 @@
-using FileManager.Domain.Entities;
+using FilePorter.Domain.Entities;
 
-namespace FileManager.Application.Interfaces;
+namespace FilePorter.Application.Interfaces;
 
 /// <summary>Compact catalog extension point. Reads return detached snapshots.</summary>
 public interface IMetadataStore

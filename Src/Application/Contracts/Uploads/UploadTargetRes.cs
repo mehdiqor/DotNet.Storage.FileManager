@@ -1,6 +1,6 @@
-using FileManager.Domain.Enums;
+using FilePorter.Domain.Enums;
 
-namespace FileManager.Application.Contracts.Uploads;
+namespace FilePorter.Application.Contracts.Uploads;
 
 public sealed record UploadTargetRes(
     Guid Id,

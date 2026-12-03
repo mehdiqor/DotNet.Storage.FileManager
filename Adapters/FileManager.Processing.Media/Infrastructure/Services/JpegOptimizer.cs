@@ -1,4 +1,6 @@
-namespace FileManager.Processing.Media;
+using FileManager.Processing.Media.Application.Contracts;
+
+namespace FileManager.Processing.Media.Infrastructure.Services;
 
 internal sealed class JpegOptimizer(NativeMediaOptions options)
     : NativeMediaOptimizer(options, "image/jpeg", "jpeg", "image/webp", "webp")

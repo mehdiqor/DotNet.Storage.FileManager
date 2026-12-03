@@ -1,6 +1,6 @@
-using FileManager.Application.Contracts;
+using FilePorter.Application.Contracts;
 
-namespace FileManager.Application.Interfaces;
+namespace FilePorter.Application.Interfaces;
 
 /// <summary>Private object storage scoped to a single bucket or namespace.</summary>
 public interface IObjectStorage

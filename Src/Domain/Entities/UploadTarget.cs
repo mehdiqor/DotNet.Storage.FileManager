@@ -1,11 +1,11 @@
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
-using FileManager.Application.Contracts;
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Domain.Enums;
-using FileManager.Domain.Exceptions;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Domain.Enums;
+using FilePorter.Domain.Exceptions;
 
-namespace FileManager.Domain.Entities;
+namespace FilePorter.Domain.Entities;
 
 public sealed record UploadTarget
 {

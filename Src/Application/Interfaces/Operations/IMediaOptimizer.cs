@@ -1,6 +1,6 @@
-using FileManager.Application.Contracts.Operations;
+using FilePorter.Application.Contracts.Operations;
 
-namespace FileManager.Application.Interfaces.Operations;
+namespace FilePorter.Application.Interfaces.Operations;
 
 /// <summary>Returns a caller-owned candidate only after establishing format-specific equivalence.</summary>
 public interface IMediaOptimizer

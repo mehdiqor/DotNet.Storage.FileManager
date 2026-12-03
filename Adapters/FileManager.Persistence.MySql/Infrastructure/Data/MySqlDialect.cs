@@ -1,8 +1,8 @@
 using System.Data.Common;
-using FileManager.Persistence.Relational;
+using FileManager.Persistence.Relational.Infrastructure.Data;
 using MySqlConnector;
 
-namespace FileManager.Persistence.MySql;
+namespace FileManager.Persistence.MySql.Infrastructure.Data;
 
 internal sealed class MySqlDialect : RelationalDialect
 {

@@ -1,7 +1,10 @@
-using FileManager.Persistence.Relational;
+using FileManager.Persistence.Relational.Framework.Extensions;
+using FileManager.Persistence.Relational.Infrastructure.Data;
+using FileManager.Persistence.SqlServer.Infrastructure.Data;
+using FilePorter.Framework.Extensions;
 using Microsoft.Data.SqlClient;
 
-namespace FileManager.Persistence.SqlServer;
+namespace FileManager.Persistence.SqlServer.Framework.Extensions;
 
 /// <summary>Configures SqlServer metadata persistence.</summary>
 public static class SqlServerRegistration

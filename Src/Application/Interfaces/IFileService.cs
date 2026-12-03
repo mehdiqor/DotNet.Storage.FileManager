@@ -1,9 +1,9 @@
-using FileManager.Application.Contracts;
-using FileManager.Application.Contracts.Files;
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Domain.Enums;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Contracts.Files;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Domain.Enums;
 
-namespace FileManager.Application.Interfaces;
+namespace FilePorter.Application.Interfaces;
 
 /// <summary>Manages scoped logical files. Hosts own their business references and input streams.</summary>
 public interface IFileService

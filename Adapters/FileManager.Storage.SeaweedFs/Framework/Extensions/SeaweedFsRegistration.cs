@@ -1,7 +1,10 @@
-using FileManager.Application.Interfaces;
+using FileManager.Storage.SeaweedFs.Application.Contracts;
+using FileManager.Storage.SeaweedFs.Infrastructure.Services;
+using FilePorter.Application.Interfaces;
+using FilePorter.Framework.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace FileManager.Storage.SeaweedFs;
+namespace FileManager.Storage.SeaweedFs.Framework.Extensions;
 
 public static class SeaweedFsRegistration
 {

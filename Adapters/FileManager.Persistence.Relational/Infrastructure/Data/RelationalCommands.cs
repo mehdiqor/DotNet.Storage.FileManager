@@ -1,6 +1,6 @@
 using System.Data.Common;
 
-namespace FileManager.Persistence.Relational;
+namespace FileManager.Persistence.Relational.Infrastructure.Data;
 
 internal static class RelationalCommands
 {

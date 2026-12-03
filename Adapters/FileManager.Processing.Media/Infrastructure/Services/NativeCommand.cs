@@ -1,8 +1,9 @@
 using System.Buffers;
 using System.Diagnostics;
 using System.Text;
+using FileManager.Processing.Media.Application.Contracts;
 
-namespace FileManager.Processing.Media;
+namespace FileManager.Processing.Media.Infrastructure.Services;
 
 internal static class NativeCommand
 {

@@ -1,11 +1,11 @@
-using FileManager.Application.Interfaces;
-using FileManager.Application.Contracts;
-using FileManager.Application.Contracts.Uploads;
-using FileManager.Domain.Entities;
-using FileManager.Domain.Enums;
-using FileManager.Domain.Exceptions;
+using FilePorter.Application.Contracts;
+using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Interfaces;
+using FilePorter.Domain.Entities;
+using FilePorter.Domain.Enums;
+using FilePorter.Domain.Exceptions;
 
-namespace FileManager.Application.Services.Uploads;
+namespace FilePorter.Application.Services.Uploads;
 
 internal sealed class StreamUploads(UploadValidation validation, UploadSpool spool, SessionCatalog sessions,
     UploadFinalizer finalizer, IMetadataStore metadata)

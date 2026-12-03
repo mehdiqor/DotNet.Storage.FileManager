@@ -1,3 +1,3 @@
-namespace FileManager.Application.Contracts.Operations;
+namespace FilePorter.Application.Contracts.Operations;
 
 public sealed record MediaConversion(string Purpose, string SourceMediaType, string TargetMediaType);

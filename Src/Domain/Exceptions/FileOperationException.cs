@@ -1,4 +1,4 @@
-namespace FileManager.Domain.Exceptions;
+namespace FilePorter.Domain.Exceptions;
 
 public sealed class FileOperationException(FileError code, long? resourceLength = null) : Exception(code.ToString())
 {

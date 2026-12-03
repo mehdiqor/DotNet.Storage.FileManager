@@ -1,4 +1,4 @@
-namespace FileManager.Application.Contracts;
+namespace FilePorter.Application.Contracts;
 
 /// <summary>Owns both the content stream and the underlying provider response.</summary>
 public sealed class StorageRead(Stream content, IDisposable? response = null) : IAsyncDisposable

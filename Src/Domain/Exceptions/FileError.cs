@@ -21,5 +21,7 @@ public enum FileError
     LegacyCatalog,
     UnsupportedCatalogVersion,
     UnsupportedCatalogTopology,
-    InvalidCatalogData
+    InvalidCatalogData,
+    MetadataProviderFailure,
+    StorageProviderFailure
 }

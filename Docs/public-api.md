@@ -24,6 +24,7 @@ Use `FilePorter.Domain.Exceptions.FilePorterException` to catch errors reported 
 | `FileOperationException` | File access, input validation, upload conflicts and other operation failures. For `FileError.InvalidRange`, `ResourceLength` can help the host form a range response. |
 | `FilePorterConfigurationException` | Invalid registration, connection strings or provider settings. `ParamName` identifies the affected input when available. |
 | `FilePorterCatalogException` | A legacy prefix, unsupported catalog version or topology, or invalid persisted catalog data. |
+| `FilePorterProviderException` | A metadata or storage failure. Use `MetadataProviderFailure` or `StorageProviderFailure` to identify the source and `InnerException` for the original driver error. |
 
 For example, a host can use this mapping inside its HTTP exception handler.
 
@@ -42,7 +43,7 @@ static int? GetFilePorterStatus(Exception exception) =>
             FileError.UnsupportedFormat => 415,
             FileError.InvalidRange => 416,
             FileError.PrivateLinksUnsupported => 501,
-            FileError.Unavailable => 503,
+            FileError.Unavailable or FileError.MetadataProviderFailure or FileError.StorageProviderFailure => 503,
             FileError.InvalidRequest or FileError.InvalidUpload or FileError.LengthMismatch
                 or FileError.DigestMismatch or FileError.SignatureMismatch => 400,
             _ => 500
@@ -50,4 +51,6 @@ static int? GetFilePorterStatus(Exception exception) =>
         : null;
 ```
 
-A matching `catch (FilePorterException error)` also handles these types in a console or worker. Use `error.Code` for the public response and treat `Message` and `InnerException` as diagnostic details. Caller cancellation uses `OperationCanceledException`. Exceptions from provider drivers and host callbacks can reach the host with their original types.
+A matching `catch (FilePorterException error)` also handles these types in a console or worker. Use `error.Code` for the public response and treat `Message` and `InnerException` as diagnostic details.
+
+The file service, catalog initialization and download streams apply provider error handling, including failures during streaming and response disposal. A failure already classified as a `FilePorterException` keeps its original type and code. `OperationCanceledException` passes through with its original type and token. Errors from host callbacks outside provider calls keep their original types.

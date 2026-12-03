@@ -108,6 +108,9 @@ internal sealed class CatalogBackend : IAsyncDisposable
         await SqlAsync($"INSERT INTO {_prefix}_migrations (version) VALUES (6)");
     }
 
+    internal async Task DropFilesAsync() =>
+        await SqlAsync($"DROP TABLE {_prefix}_files");
+
     internal async Task CorruptFilePayloadAsync(Guid id)
     {
         if (_mongo is not null)

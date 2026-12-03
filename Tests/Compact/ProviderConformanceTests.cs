@@ -148,7 +148,9 @@ public sealed class ProviderConformanceTests
         Assert.Equal(Data, await BytesAsync(read.Content));
         host.Clock.Advance(Session + WriteLease + TimeSpan.FromSeconds(1));
         host.Storage.FailNextPurge();
-        await Assert.ThrowsAsync<IOException>(() => service.CleanupAsync(Actor));
+        var failure = await Assert.ThrowsAsync<FilePorterProviderException>(() => service.CleanupAsync(Actor));
+        Assert.Equal(FileError.StorageProviderFailure, failure.Code);
+        Assert.IsType<IOException>(failure.InnerException);
         Assert.Equal(1, await service.CleanupAsync(Actor));
         Assert.Single(host.Storage.Keys);
         await ErrorAsync(FileError.NotFound, () => service.GetSessionAsync(Actor, session.FileId, session.SessionId));

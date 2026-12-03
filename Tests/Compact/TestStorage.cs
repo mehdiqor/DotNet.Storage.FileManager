@@ -14,6 +14,7 @@ internal sealed class TestStorage : IObjectStorage
 
     internal Func<string, CancellationToken, Task>? BeforePut { get; set; }
     internal Func<string, CancellationToken, Task>? BeforePurge { get; set; }
+    internal Func<byte[], StorageRead>? OpenRead { get; set; }
     internal IEnumerable<string> Keys => _latest.Keys;
     public string Identity => "test-storage";
     public bool SupportsPrivateLinks => true;
@@ -50,7 +51,7 @@ internal sealed class TestStorage : IObjectStorage
             throw new FileOperationException(FileError.Unavailable);
 
         var bytes = range is { } slice ? item.Bytes[(int)slice.Start..((int)slice.End + 1)] : item.Bytes;
-        return await Task.FromResult(new StorageRead(new MemoryStream(bytes, writable: false)));
+        return await Task.FromResult(OpenRead?.Invoke(bytes) ?? new StorageRead(new MemoryStream(bytes, writable: false)));
     }
 
     public async Task DeleteAsync(string key, CancellationToken cancellationToken = default)

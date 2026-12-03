@@ -1,3 +1,7 @@
+using FilePorter.Common;
+using FilePorter.Domain.Exceptions;
+using FilePorter.Infrastructure.Services;
+
 namespace FilePorter.Application.Contracts;
 
 /// <summary>Owns both the content stream and the underlying provider response.</summary>
@@ -15,5 +19,13 @@ public sealed class StorageRead(Stream content, IDisposable? response = null) : 
         {
             response?.Dispose();
         }
+    }
+
+    internal StorageRead WithProviderErrorHandling() =>
+        new(new GuardedStorageStream(Content), response is null ? null : new GuardedResponse(response));
+
+    private sealed class GuardedResponse(IDisposable response) : IDisposable
+    {
+        public void Dispose() => ProviderErrors.Run(FileError.StorageProviderFailure, response.Dispose);
     }
 }

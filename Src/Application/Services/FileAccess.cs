@@ -3,10 +3,11 @@ using FilePorter.Application.Interfaces;
 using FilePorter.Domain.Entities;
 using FilePorter.Domain.Enums;
 using FilePorter.Domain.Exceptions;
+using FilePorter.Infrastructure.Repositories;
 
 namespace FilePorter.Application.Services;
 
-internal sealed class FileAccess(IFileAccessPolicy policy, IMetadataStore metadata)
+internal sealed class FileAccess(IFileAccessPolicy policy, GuardedMetadataStore metadata)
 {
     internal async Task DemandScopeAsync(
         FileActor actor,

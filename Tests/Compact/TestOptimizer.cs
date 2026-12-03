@@ -1,5 +1,5 @@
 using FilePorter.Application.Contracts.Operations;
-using FilePorter.Application.Interfaces.Operations;
+using FilePorter.Application.Interfaces;
 
 namespace FileManager.Tests.Compact;
 

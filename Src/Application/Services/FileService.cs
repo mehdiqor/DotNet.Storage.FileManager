@@ -1,20 +1,20 @@
-using FilePorter.Application.Contracts;
 using FilePorter.Application.Contracts.Files;
 using FilePorter.Application.Contracts.Uploads;
+using FilePorter.Application.Contracts;
 using FilePorter.Application.Interfaces;
-using FilePorter.Application.Services.Files;
-using FilePorter.Application.Services.Uploads;
 using FilePorter.Application.Validators;
+using FilePorter.Common;
 using FilePorter.Domain.Entities;
 using FilePorter.Domain.Enums;
 using FilePorter.Domain.Exceptions;
-using FilePorter.Framework.Extensions;
+using FilePorter.Infrastructure.Repositories;
+using FilePorter.Infrastructure.Services;
 
 namespace FilePorter.Application.Services;
 
 internal sealed class FileService(
-    IMetadataStore metadata,
-    IObjectStorage storage,
+    GuardedMetadataStore metadata,
+    GuardedObjectStorage storage,
     FileAccess access,
     StreamUploads streams,
     SessionCatalog sessions,

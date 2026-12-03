@@ -38,37 +38,35 @@
 - Preserve existing naming, indentation, line endings, and formatting conventions. Do not introduce unrelated formatting changes, and keep the repository rule against a trailing newline at the end of edited files.
 
 
-## New Solution Structure
+## Solution Structure
 
-Create every new solution using this structure:
+Keep the SDK projects and their folders shallow. The layout below groups files by responsibility.
 
 ```text
 FilePorter/
 ├── FilePorter.sln
-├── Docs/SomeDocs.md
-└── Src/
-    ├── Program.cs
-    ├── FilePorter.csproj
-    ├── Domain/
-    │   ├── Entities/         # BaseEntity, AggregateRoot, AdminUser
-    │   ├── Enums/            # AdminRoles, OrderDirection, SmsServiceStatus
-    │   └── Exceptions/       # BaseException + concrete exceptions
-    ├── Application/
-    │   ├── Contracts/        # Request/response DTOs
-    │   ├── Interfaces/       # IRepository, IUnitOfWork, services abstractions
-    │   ├── Services/         # Application services
-    │   └── Validators/       # FluentValidation validators + filter
-    ├── Framework/
-    │   ├── Extensions/       # DependencyInjection, WebApplication, Queryable, DateTime …
-    │   └── Utilities/        # Result, ErrorKeys, Pagination, helpers
-    └── Infrastructure/
-        ├── BackgroundServices/    # StartupHostedService (migrate + seed)
-        ├── Data/                  # FilePorterDbContext, EntityConfigurations, interceptors
-        ├── Migrations/            # EF FilePorter migrations
-        ├── Repositories/          # Repository, UnitOfWork, concrete repositories
-        ├── Seeders/               # FilePorterSeeder
-        └── Services/              # JwtService, CacheService, CaptchaService, KavenegarService
+├── Docs/
+├── Src/
+│   ├── FilePorter.csproj
+│   ├── Application/
+│   │   ├── Contracts/        # Requests, responses and SDK options
+│   │   ├── Interfaces/       # Application and provider contracts
+│   │   ├── Services/         # File, session, upload and cleanup workflows
+│   │   └── Validators/      # Request and upload validation
+│   ├── Common/               # Static helpers, extensions and SDK registration
+│   ├── Domain/
+│   │   ├── Entities/
+│   │   ├── Enums/
+│   │   └── Exceptions/
+│   └── Infrastructure/
+│       ├── BackgroundServices/ # Scan recovery
+│       ├── Repositories/       # Metadata access
+│       └── Services/           # Storage, staging, optimization and scanning
+└── Adapters/                  # Separately packaged provider projects
 ```
+
+Within provider projects, use `Common` for static registration and helpers, `Contracts` for provider options, and `Infrastructure` for provider implementations. Public namespaces may reflect existing package contracts when source files move.
+
 - When an EF FilePorter schema migration requires transforming existing database data, put the SQL in a dedicated file under `Src/Infrastructure/ExplicitQueries/` and execute it from the migration. Ensure the SQL file is available when migrations run, preserve existing migration artifacts for supported upgrade paths, and verify the data transformation and upgrade sequence with representative data.
 
 ---
